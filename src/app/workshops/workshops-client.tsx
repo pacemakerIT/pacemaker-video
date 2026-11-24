@@ -13,10 +13,9 @@ export default function WorkshopsClient() {
   const [filterStatus, setFilterStatus] = useState<FilterKey>('All');
   const [workshops, setWorkshops] = useState<WorkshopCard[]>([]);
   const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedWorkshop, setSelectedWorkshop] = useState<{
-    title: string;
-  } | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [selectedWorkshopTitle, setSelectedWorkshopTitle] = useState<
+    string | null
+  >(null); // 선택된 워크숍 title 상태
 
   useEffect(() => {
     const fetchWorkshops = async () => {
@@ -29,8 +28,6 @@ export default function WorkshopsClient() {
         }
       } catch (err) {
         toast.error('Failed to load workshops: ' + err);
-      } finally {
-        setIsLoading(false);
       }
     };
 
@@ -54,8 +51,7 @@ export default function WorkshopsClient() {
         <WorkshopCalendar
           onMonthChange={setCurrentMonth}
           onSelectWorkshop={(title) => {
-            setFilterStatus('All');
-            setSelectedWorkshop({ title });
+            setSelectedWorkshopTitle(title); // 상세 버튼 클릭 시 워크숍 타이틀 설정
           }}
         />
 
@@ -67,8 +63,7 @@ export default function WorkshopsClient() {
           filter={filterStatus}
           workshops={workshops}
           selectedMonth={currentMonth}
-          selectedWorkshop={selectedWorkshop}
-          isLoading={isLoading}
+          selectedTitle={selectedWorkshopTitle} // 선택된 워크숍 title 전달
         />
       </div>
     </main>
