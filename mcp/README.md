@@ -220,8 +220,9 @@ Release a new version:
 A new `.mcpb` is needed only when the MCP program itself changes: a new or changed
 tool, the sign-in flow, or a changed response shape. Changes that only touch the
 server routes reach every admin with the normal website deploy. Keep the tool
-list in `mcpb/manifest.json` in step with `src/tools.ts`; `src/manifest.test.ts`
-fails when they differ.
+list in `mcpb/manifest.json` in step with the tools registered in `src/tools.ts`
+and `src/tools/`; `src/manifest.test.ts` fails when they differ. To add a new
+content type, follow `docs/admin-mcp-add-content-type.md`.
 
 Install: open the file (or Claude Desktop → Settings → Extensions → Advanced →
 Install Extension), review the prompt and install. Start a new chat, ask for the
