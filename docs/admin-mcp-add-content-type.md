@@ -63,3 +63,10 @@
 
 - 변경 기록 테이블(`McpAuditLog`)에는 어떤 종류의 데이터인지 구분하는 열이 없다. 다른 종류의 데이터를 수정하는 기능이 생기기 전에 `entityType` 열을 추가할지 정해야 한다. (데이터베이스 변경이라 별도 PR)
 - 서버 경로의 공통 뼈대는 아직 정리하지 않았다. 지금은 메인 비주얼 경로를 보고 같은 순서로 만든다.
+
+## 함께 보면 좋은 문서
+
+- `docs/admin-local-db-mcp-poc-decisions.md`: 설계 근거와 남은 위험.
+- `mcp/README.md`: MCP 프로그램의 구조와 실행 방법.
+- `docs/admin-mcp-desktop-extension-guide.md`: 관리자용 확장 파일 설치 안내.
+- `.agent/admin-mcp-production-checklist.md`: 운영 적용 현황과 남은 확인 항목.
