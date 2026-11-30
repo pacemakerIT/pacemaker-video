@@ -29,6 +29,7 @@ model User {
   favorites           Favorite[]
   cart                Cart[]
   reviews             Review[]
+  ebookReadingProgress EbookReadingProgress[]
 }
 
 model UserRole {
@@ -156,6 +157,20 @@ model Ebook {
   targetAudienceTypes TargetAudienceType[] @default([])
   orderKey            String               @default("a0")
   time                String?
+  readingProgress     EbookReadingProgress[]
+}
+
+model EbookReadingProgress {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @db.Uuid
+  ebookId      String   @db.Uuid
+  currentPage  Int
+  totalPages   Int
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ebook        Ebook    @relation(fields: [ebookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, ebookId])
 }
 
 model Workshop {
