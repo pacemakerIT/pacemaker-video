@@ -21,6 +21,8 @@ const PAGE_GUTTER = 48;
 
 interface PdfViewerProps {
   ebookId: string;
+  /** The last page the reader reached. */
+  initialPage?: number;
   /** Reports the page the reader is on, so the page can show progress. */
   onPageChange?: (page: number, totalPages: number) => void;
 }
@@ -60,7 +62,11 @@ function EmailWatermark({ email }: { email: string }) {
   );
 }
 
-export default function PdfViewer({ ebookId, onPageChange }: PdfViewerProps) {
+export default function PdfViewer({
+  ebookId,
+  initialPage = 1,
+  onPageChange
+}: PdfViewerProps) {
   const { isLoaded, isSignedIn, user } = useUser();
   const email = user?.primaryEmailAddress?.emailAddress;
   const documentKey =
@@ -73,7 +79,7 @@ export default function PdfViewer({ ebookId, onPageChange }: PdfViewerProps) {
   const [retryCount, setRetryCount] = useState(0);
 
   const [numPages, setNumPages] = useState(0);
-  const [pageNumber, setPageNumber] = useState(1);
+  const [pageNumber, setPageNumber] = useState(initialPage);
   const [zoom, setZoom] = useState(FIT_WIDTH_ZOOM);
   const [containerWidth, setContainerWidth] = useState(0);
 
@@ -177,6 +183,16 @@ export default function PdfViewer({ ebookId, onPageChange }: PdfViewerProps) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [ebookId, documentKey, isLoaded, isSignedIn, retryCount]);
+
+  useEffect(() => {
+    setPageNumber(initialPage);
+  }, [ebookId, initialPage]);
+
+  useEffect(() => {
+    if (numPages > 0) {
+      setPageNumber((page) => Math.min(Math.max(page, 1), numPages));
+    }
+  }, [numPages]);
 
   useEffect(() => {
     if (numPages > 0) onPageChange?.(pageNumber, numPages);
