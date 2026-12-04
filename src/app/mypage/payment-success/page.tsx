@@ -181,6 +181,7 @@ export default async function PaymentSuccess({
     PENDING: 'Payment confirmation pending',
     FAILED: 'Payment unsuccessful',
     CANCELLED: 'Payment cancelled',
+    REFUND_PROCESSING: 'Refund in progress',
     REFUNDED: 'Payment refunded'
   };
   const statusDescriptions = {
@@ -190,6 +191,7 @@ export default async function PaymentSuccess({
     FAILED:
       'Your payment could not be completed. Please return to your cart to try again.',
     CANCELLED: 'This payment was cancelled.',
+    REFUND_PROCESSING: 'Your refund is being processed.',
     REFUNDED: 'This order has been refunded.'
   };
   const StatusIcon = isFinalizedOrder

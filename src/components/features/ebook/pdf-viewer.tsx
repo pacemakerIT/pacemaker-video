@@ -309,7 +309,7 @@ export default function PdfViewer({
         className="flex w-fit min-w-full justify-center"
       >
         {pageWidth ? (
-          <div className="relative w-fit overflow-hidden rounded-lg">
+          <div className="relative w-fit overflow-hidden">
             <Page
               pageNumber={pageNumber}
               width={pageWidth}
