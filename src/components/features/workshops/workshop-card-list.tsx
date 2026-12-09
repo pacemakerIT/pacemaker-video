@@ -9,20 +9,23 @@ import { useFavoriteContext } from '@/app/context/favorite-context';
 import { ItemType } from '@prisma/client';
 import { toast } from 'sonner';
 import { resolveImageSrc } from '@/lib/utils';
+import { formatPrice } from '@/lib/money';
 import { getCalendarStyle } from '@/components/ui/calendar-style-map';
 
 interface Props {
   workshops: WorkshopCard[];
   filter: 'All' | WorkshopStatus;
   selectedMonth: Date;
-  selectedTitle?: string | null; // 외부에서 전달된 title로 스크롤 및 열기
+  selectedWorkshop?: { title: string } | null;
+  isLoading?: boolean;
 }
 
 export default function WorkshopCardList({
   workshops,
   filter,
   selectedMonth,
-  selectedTitle
+  selectedWorkshop,
+  isLoading = false
 }: Props) {
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const router = useRouter();
@@ -96,8 +99,8 @@ export default function WorkshopCardList({
   };
 
   useEffect(() => {
-    if (selectedTitle) {
-      const matched = workshops.find((w) => w.title === selectedTitle); // 전체에서 찾기
+    if (selectedWorkshop) {
+      const matched = workshops.find((w) => w.title === selectedWorkshop.title);
       if (matched) {
         const target = cardRefs.current[matched.id];
         if (target) {
@@ -105,10 +108,19 @@ export default function WorkshopCardList({
         }
       }
     }
-  }, [selectedTitle, workshops]);
+  }, [selectedWorkshop, workshops]);
 
   return (
     <div className="flex w-full flex-col space-y-6">
+      {isLoading ? (
+        <p role="status" className="py-12 text-center text-body-text">
+          Loading workshops...
+        </p>
+      ) : filtered.length === 0 ? (
+        <p role="status" className="py-12 text-center text-body-text">
+          No workshops found for this month and filter.
+        </p>
+      ) : null}
       {filtered.map((w) => {
         const thumbnailSrc =
           resolveImageSrc({ thumbnail: w.thumbnail }) ??
@@ -126,6 +138,7 @@ export default function WorkshopCardList({
             aria-label={`View details for ${w.title}`}
             onClick={() => router.push(`/workshops/${w.id}`)}
             onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return;
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 router.push(`/workshops/${w.id}`);
@@ -145,7 +158,10 @@ export default function WorkshopCardList({
                 className="object-cover"
               />
               <button
-                onClick={() => toggleLike(w.id)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleLike(w.id);
+                }}
                 aria-label={isLiked(w.id) ? 'Saved' : 'Save'}
                 className={`favorite-heart absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-gray-50 bg-white shadow-md transition-transform duration-500 ease-out hover:scale-110 ${
                   isLiked(w.id) ? 'favorite-heart--liked' : ''
@@ -196,7 +212,7 @@ export default function WorkshopCardList({
                     {w.title}
                   </h2>
                   <p className="shrink-0 font-headline text-[22px] font-bold leading-[24px] text-[#00263B] md:text-[28px] md:leading-[30px]">
-                    {w.price ? `$${w.price}` : 'Free'}
+                    {w.price ? formatPrice(w.price) : 'Free'}
                   </p>
                 </div>
 
