@@ -1,7 +1,7 @@
 'use client';
 
 import '@/lib/polyfills';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
@@ -23,41 +23,6 @@ interface PdfViewerProps {
   ebookId: string;
   /** Reports the page the reader is on, so the page can show progress. */
   onPageChange?: (page: number, totalPages: number) => void;
-}
-
-function EmailWatermark({ email }: { email: string }) {
-  const patternId = useId().replace(/:/g, '');
-  return (
-    <svg
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-10 h-full w-full select-none"
-    >
-      <defs>
-        <pattern
-          id={patternId}
-          width="360"
-          height="180"
-          patternUnits="userSpaceOnUse"
-        >
-          <text
-            x="180"
-            y="90"
-            textAnchor="middle"
-            transform="rotate(-25 180 90)"
-            fill="#00263B"
-            fillOpacity="0.16"
-            fontSize="16"
-            fontFamily="Arial, sans-serif"
-            textLength={email.length > 34 ? 300 : undefined}
-            lengthAdjust="spacingAndGlyphs"
-          >
-            {email}
-          </text>
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill={`url(#${patternId})`} />
-    </svg>
-  );
 }
 
 export default function PdfViewer({ ebookId, onPageChange }: PdfViewerProps) {
@@ -124,7 +89,7 @@ export default function PdfViewer({ ebookId, onPageChange }: PdfViewerProps) {
       return;
     }
 
-    const fetchSignedUrl = async () => {
+    const fetchPdf = async () => {
       try {
         setLoading(true);
         setError(null);
@@ -139,28 +104,13 @@ export default function PdfViewer({ ebookId, onPageChange }: PdfViewerProps) {
           );
         }
         const contentType = response.headers.get('content-type') || '';
-        let url: string;
-        if (contentType.includes('application/json')) {
-          const data = await response.json().catch(() => null);
-          if (typeof data?.url !== 'string' || !data.url) {
-            throw new Error(
-              data?.error || 'PDF를 불러올 권한을 확인하지 못했습니다.'
-            );
-          }
-          url = data.url;
-        } else if (
-          contentType.includes('application/pdf') ||
-          contentType.includes('application/octet-stream')
-        ) {
-          const blob = await response.blob();
-          if (controller.signal.aborted) return;
-          objectUrl = URL.createObjectURL(blob);
-          url = objectUrl;
-        } else {
+        if (!contentType.includes('application/pdf')) {
           throw new Error('PDF 응답 형식을 확인할 수 없습니다.');
         }
+        const blob = await response.blob();
         if (controller.signal.aborted) return;
-        setPdfUrl(url);
+        objectUrl = URL.createObjectURL(blob);
+        setPdfUrl(objectUrl);
         setLoadedKey(documentKey);
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -171,7 +121,7 @@ export default function PdfViewer({ ebookId, onPageChange }: PdfViewerProps) {
         if (!controller.signal.aborted) setLoading(false);
       }
     };
-    void fetchSignedUrl();
+    void fetchPdf();
     return () => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -307,7 +257,6 @@ export default function PdfViewer({ ebookId, onPageChange }: PdfViewerProps) {
                 />
               }
             />
-            {email && <EmailWatermark email={email} />}
           </div>
         ) : null}
       </Document>

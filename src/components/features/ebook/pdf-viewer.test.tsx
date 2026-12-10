@@ -71,27 +71,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('tiles the authenticated viewer email over every PDF page', async () => {
-  const { container } = render(<PdfViewer ebookId="ebook-1" />);
+it('loads the API PDF and reports page progress', async () => {
+  const onPageChange = vi.fn();
+  render(<PdfViewer ebookId="ebook-1" onPageChange={onPageChange} />);
   await screen.findByText('PDF page 1');
-  const labels = container.querySelectorAll('svg pattern text');
-  expect(labels).toHaveLength(1);
-  labels.forEach((label) =>
-    expect(label).toHaveTextContent('reader@example.com')
-  );
-  const patterns = Array.from(
-    container.querySelectorAll('pattern'),
-    (pattern) => pattern.id
-  );
-  expect(new Set(patterns).size).toBe(1);
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled()
   );
   fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-  expect(await screen.findByText('PDF page 2')).toBeInTheDocument();
-  expect(container.querySelector('svg pattern text')).toHaveTextContent(
-    'reader@example.com'
-  );
+  await waitFor(() => expect(onPageChange).toHaveBeenLastCalledWith(2, 2));
   expect(mocks.fetch).toHaveBeenCalledWith(
     '/api/ebooks/ebook-1',
     expect.objectContaining({ cache: 'no-store' })
@@ -113,14 +101,12 @@ it('does not request a PDF without an authenticated email', async () => {
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
 
-it('removes the document and email on sign-out and releases the PDF URL', async () => {
-  const { rerender, container } = render(<PdfViewer ebookId="ebook-1" />);
+it('removes the document on sign-out and releases the PDF URL', async () => {
+  const { rerender } = render(<PdfViewer ebookId="ebook-1" />);
   await screen.findByText('PDF page 1');
   mocks.auth.isSignedIn = false;
   rerender(<PdfViewer ebookId="ebook-1" />);
-  await waitFor(() => expect(container.querySelector('svg')).toBeNull());
-  expect(screen.queryByText('PDF page 2')).toBeNull();
-  expect(screen.queryByText(/reader@example.com/)).toBeNull();
+  expect(screen.queryByText('PDF page 1')).toBeNull();
   expect(mocks.revokeUrl).toHaveBeenCalledWith('blob:pdf');
 });
 
@@ -134,19 +120,14 @@ it('does not display a PDF when the access check is rejected', async () => {
   expect(screen.queryByText('PDF page 1')).toBeNull();
 });
 
-it('supports signed PDF URLs and page progress callbacks', async () => {
+it('rejects storage URLs returned in place of a PDF', async () => {
   mocks.fetch.mockResolvedValue({
     ok: true,
     headers: new Headers({ 'content-type': 'application/json' }),
     json: async () => ({ url: 'https://storage.example.com/signed.pdf' })
   });
-  const onPageChange = vi.fn();
-  render(<PdfViewer ebookId="ebook-1" onPageChange={onPageChange} />);
-  await screen.findByText('PDF page 1');
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled()
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-  await waitFor(() => expect(onPageChange).toHaveBeenLastCalledWith(2, 2));
+  render(<PdfViewer ebookId="ebook-1" />);
+  expect(await screen.findByText(/PDF 응답 형식/)).toBeInTheDocument();
+  expect(screen.queryByText('PDF page 1')).toBeNull();
   expect(mocks.createUrl).not.toHaveBeenCalled();
 });
