@@ -1,10 +1,14 @@
 export const MAIN_VISUAL_READ_SCOPE = 'mcp:main-visual:read';
 export const MAIN_VISUAL_WRITE_SCOPE = 'mcp:main-visual:write';
+export const INSTRUCTOR_READ_SCOPE = 'mcp:instructor:read';
+export const WORKSHOP_READ_SCOPE = 'mcp:workshop:read';
 export const OAUTH_SCOPES = [
   'openid',
   'offline_access',
   MAIN_VISUAL_READ_SCOPE,
-  MAIN_VISUAL_WRITE_SCOPE
+  MAIN_VISUAL_WRITE_SCOPE,
+  INSTRUCTOR_READ_SCOPE,
+  WORKSHOP_READ_SCOPE
 ];
 
 const DEFAULT_DEVELOPMENT_API_ORIGIN = 'http://localhost:3000';

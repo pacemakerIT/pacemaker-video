@@ -5,6 +5,8 @@ import { getMcpTokenSettings } from '@/lib/mcp-settings';
 
 export const MCP_MAIN_VISUAL_READ_SCOPE = 'mcp:main-visual:read';
 export const MCP_MAIN_VISUAL_WRITE_SCOPE = 'mcp:main-visual:write';
+export const MCP_INSTRUCTOR_READ_SCOPE = 'mcp:instructor:read';
+export const MCP_WORKSHOP_READ_SCOPE = 'mcp:workshop:read';
 export const MCP_API_TOKEN_TTL_SECONDS = 300;
 
 export type McpApiTokenPrincipal = {

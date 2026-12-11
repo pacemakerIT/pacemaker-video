@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getAdminAccessForClerkUserId } from '@/lib/admin-auth';
 import {
+  MCP_INSTRUCTOR_READ_SCOPE,
   MCP_MAIN_VISUAL_READ_SCOPE,
   MCP_MAIN_VISUAL_WRITE_SCOPE,
+  MCP_WORKSHOP_READ_SCOPE,
   signMcpApiAccessToken
 } from '@/lib/mcp-api-token';
 import { getMcpOAuthClientId } from '@/lib/mcp-settings';
@@ -44,7 +46,9 @@ export async function POST() {
   // The API token carries only the MCP scopes the admin actually granted.
   const scopes = [
     MCP_MAIN_VISUAL_READ_SCOPE,
-    MCP_MAIN_VISUAL_WRITE_SCOPE
+    MCP_MAIN_VISUAL_WRITE_SCOPE,
+    MCP_INSTRUCTOR_READ_SCOPE,
+    MCP_WORKSHOP_READ_SCOPE
   ].filter((scope) => authState.scopes.includes(scope));
 
   const adminAccess = await getAdminAccessForClerkUserId(authState.userId);
