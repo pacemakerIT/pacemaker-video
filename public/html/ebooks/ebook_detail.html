@@ -674,6 +674,8 @@
 
             <div class="flex gap-3 items-center">
               <button
+                type="button"
+                data-cart-button
                 class="flex-1 bg-orange text-white font-bold py-3.5 sm:py-4 px-4 sm:px-8 rounded-2xl shadow-[0_10px_25px_-5px_rgba(255,79,2,0.3)] hover:bg-orange-hover hover:scale-[1.02] transition-all text-sm sm:text-lg whitespace-nowrap font-[family-name:var(--font-heading)]"
               >
                 Add to cart
@@ -700,6 +702,18 @@
                 >
               </button>
             </div>
+            <!-- PACE-341: shown only when the admin uploaded a sample PDF and the user has not bought the e-book -->
+            <button
+              type="button"
+              id="openSampleBtn"
+              data-open-sample
+              class="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-navy/15 bg-white py-3.5 sm:py-4 px-4 font-[family-name:var(--font-heading)] text-sm sm:text-lg font-bold text-navy transition-all hover:border-teal/30 hover:bg-teal/5 hover:text-teal hover:scale-[1.02]"
+            >
+              <span class="material-symbols-outlined text-[1.3rem]" aria-hidden="true"
+                >menu_book</span
+              >
+              Read a sample
+            </button>
           </div>
         </div>
       </div>
@@ -1495,6 +1509,555 @@
         </div>
       </div>
     </footer>
+
+    <!-- ===================== PACE-341: Sample reader modal ===================== -->
+    <style>
+      /* Sample pages are never printable. */
+      @media print {
+        #sampleModal {
+          display: none !important;
+        }
+      }
+    </style>
+    <div
+      id="sampleModal"
+      class="fixed inset-0 z-[2000] hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sampleTitle"
+    >
+      <div
+        class="absolute inset-0 bg-navy/60 [animation:fadeIn_0.2s_ease-out_forwards]"
+        data-close-sample
+      ></div>
+      <div
+        class="absolute inset-0 grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-white sm:left-1/2 sm:top-1/2 sm:inset-auto sm:h-[90vh] sm:w-[calc(100vw-3rem)] sm:max-w-[1100px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-navy/10 sm:shadow-[0_20px_50px_rgba(0,38,59,0.2)]"
+      >
+        <!-- Header -->
+        <div
+          class="flex min-w-0 items-center justify-between gap-3 border-b border-navy/10 bg-white px-4 py-3 sm:px-6 sm:py-3.5"
+        >
+          <div class="flex min-w-0 items-center gap-2.5">
+            <span
+              class="shrink-0 rounded-full bg-teal/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-teal"
+              >Sample</span
+            >
+            <h2
+              id="sampleTitle"
+              class="truncate font-[family-name:var(--font-heading)] text-base sm:text-lg font-bold tracking-tight text-navy"
+            >
+              Developer Job Applications & Networking
+            </h2>
+          </div>
+          <div class="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              data-cart-button
+              class="hidden sm:inline-flex items-center gap-2 rounded-2xl bg-orange px-5 py-2.5 font-[family-name:var(--font-heading)] text-base font-bold text-white shadow-[0_10px_25px_-5px_rgba(255,79,2,0.3)] transition-all hover:bg-orange-hover hover:scale-[1.02]"
+            >
+              Add to cart
+            </button>
+            <button
+              type="button"
+              data-close-sample
+              aria-label="Close sample"
+              class="flex h-11 w-11 items-center justify-center rounded-full text-navy transition-all hover:bg-navy/10 active:scale-95"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Body -->
+        <div
+          id="sampleBody"
+          class="relative min-h-0 select-none overflow-y-auto bg-gray-soft px-3 py-4"
+        >
+          <!-- Loading -->
+          <div data-sample-state="loading" class="flex h-full items-center justify-center">
+            <div class="flex flex-col items-center gap-3">
+              <span
+                class="h-8 w-8 animate-spin rounded-full border-2 border-navy/15 border-t-orange"
+                aria-hidden="true"
+              ></span>
+              <p class="text-sm text-[#475467]">Loading pages</p>
+            </div>
+          </div>
+
+          <!-- Error -->
+          <div data-sample-state="error" class="hidden h-full items-center justify-center px-4">
+            <div class="flex flex-col items-center gap-4 text-center">
+              <p class="text-base text-[#475467]">
+                We couldn't load the sample. Please try again.
+              </p>
+              <button
+                type="button"
+                data-retry-sample
+                class="inline-flex items-center justify-center rounded-2xl bg-orange px-8 py-4 font-[family-name:var(--font-heading)] text-lg font-bold text-white shadow-[0_10px_25px_-5px_rgba(255,79,2,0.3)] transition-all hover:bg-orange-hover hover:scale-[1.02]"
+              >
+                Try again
+              </button>
+            </div>
+          </div>
+
+          <!-- Page -->
+          <div data-sample-state="page" class="hidden justify-center">
+            <div
+              id="samplePage"
+              class="relative w-full max-w-[640px] overflow-hidden bg-white shadow-card"
+              style="aspect-ratio: 1 / 1.414"
+            >
+              <div id="samplePageContent" class="absolute inset-0 p-8 sm:p-12"></div>
+              <!-- Watermark: email when signed in, "PREVIEW" when signed out -->
+              <svg
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-0 z-10 h-full w-full select-none"
+              >
+                <defs>
+                  <pattern id="wm" width="360" height="180" patternUnits="userSpaceOnUse">
+                    <text
+                      id="wmText"
+                      x="180"
+                      y="90"
+                      text-anchor="middle"
+                      transform="rotate(-25 180 90)"
+                      fill="#00263B"
+                      fill-opacity="0.16"
+                      font-size="16"
+                      font-family="Arial, sans-serif"
+                    >
+                      PREVIEW
+                    </text>
+                  </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#wm)" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- End of sample -->
+          <div data-sample-state="end" class="hidden h-full items-center justify-center px-4">
+            <div
+              class="w-full max-w-[440px] border border-gray-100 bg-white p-8 text-center shadow-card"
+            >
+              <span
+                class="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-teal/10 text-teal"
+              >
+                <span class="material-symbols-outlined text-[28px]" aria-hidden="true"
+                  >auto_stories</span
+                >
+              </span>
+              <h3
+                class="mb-2 font-[family-name:var(--font-heading)] text-xl font-bold tracking-tight text-navy"
+              >
+                That's the end of the sample.
+              </h3>
+              <p class="mb-7 text-[1rem] leading-relaxed text-[#475467]">
+                Get the full e-book to keep reading.
+              </p>
+              <div class="flex flex-col gap-3">
+                <button
+                  type="button"
+                  data-cart-button
+                  class="flex w-full items-center justify-center gap-2 rounded-2xl bg-orange py-4 font-[family-name:var(--font-heading)] text-lg font-bold text-white shadow-[0_4px_12px_rgba(255,79,2,0.3)] transition-all hover:bg-orange-hover hover:scale-[1.02]"
+                >
+                  Add to cart
+                </button>
+                <button
+                  type="button"
+                  data-restart-sample
+                  class="flex w-full items-center justify-center rounded-2xl border border-navy/15 bg-white py-4 font-[family-name:var(--font-heading)] text-lg font-bold text-navy transition-all hover:border-teal/30 hover:bg-teal/5 hover:text-teal hover:scale-[1.02]"
+                >
+                  Read the sample again
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer controls (same as the full reader) -->
+        <div
+          id="sampleFooter"
+          class="hidden items-center justify-between gap-3 border-t border-navy/10 bg-white px-4 py-2.5"
+        >
+          <div class="flex items-center gap-1.5 rounded-xl bg-gray-soft/80 p-1">
+            <button
+              type="button"
+              aria-label="Zoom out"
+              class="flex h-9 w-9 items-center justify-center rounded-lg text-navy hover:bg-white hover:text-teal"
+            >
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+            </button>
+            <span
+              class="w-12 text-center font-[family-name:var(--font-heading)] text-xs font-bold text-navy"
+              >100%</span
+            >
+            <button
+              type="button"
+              aria-label="Zoom in"
+              class="flex h-9 w-9 items-center justify-center rounded-lg text-navy hover:bg-white hover:text-teal"
+            >
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="samplePrev"
+              aria-label="Previous page"
+              class="flex h-10 w-10 items-center justify-center rounded-xl border border-navy/10 bg-white text-navy transition-all hover:border-teal/30 hover:bg-teal/5 hover:text-teal disabled:pointer-events-none disabled:opacity-30"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            </button>
+            <div
+              aria-live="polite"
+              class="flex min-w-[76px] items-center justify-center gap-1 rounded-xl bg-gray-soft/80 px-3 py-1.5 font-[family-name:var(--font-heading)] text-sm font-bold text-navy"
+            >
+              <span id="samplePageNum" class="font-extrabold text-teal">1</span>
+              <span class="font-normal text-navy/30">/</span>
+              <span id="samplePageTotal">5</span>
+            </div>
+            <button
+              type="button"
+              id="sampleNext"
+              aria-label="Next page"
+              class="flex h-10 w-10 items-center justify-center rounded-xl border border-navy/10 bg-white text-navy transition-all hover:border-teal/30 hover:bg-teal/5 hover:text-teal disabled:pointer-events-none disabled:opacity-30"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== Review panel (mockup only) ===================== -->
+    <div
+      id="reviewPanel"
+      class="fixed bottom-4 left-4 z-[9999] w-[260px] border border-navy/15 bg-white p-4 text-xs text-navy shadow-[0_20px_40px_rgba(0,38,59,0.12)]"
+    >
+      <div class="mb-3 flex items-center justify-between">
+        <strong class="text-[0.8rem] uppercase tracking-[0.16em] text-teal">Review states</strong>
+        <button
+          type="button"
+          id="reviewPanelToggle"
+          class="!min-h-0 !min-w-0 text-[0.75rem] font-bold text-[#667085] hover:text-navy"
+        >
+          Hide
+        </button>
+      </div>
+      <div id="reviewPanelBody" class="space-y-3">
+        <div>
+          <p class="mb-1.5 font-bold">Detail page</p>
+          <div class="flex flex-wrap gap-1.5" data-group="sample">
+            <button type="button" data-set="sample:on" class="review-chip">Sample uploaded</button>
+            <button type="button" data-set="sample:off" class="review-chip">No sample</button>
+          </div>
+        </div>
+        <div>
+          <p class="mb-1.5 font-bold">Viewer</p>
+          <div class="flex flex-wrap gap-1.5" data-group="auth">
+            <button type="button" data-set="auth:out" class="review-chip">Signed out</button>
+            <button type="button" data-set="auth:in" class="review-chip">Signed in</button>
+          </div>
+        </div>
+        <div>
+          <p class="mb-1.5 font-bold">Cart</p>
+          <div class="flex flex-wrap gap-1.5" data-group="cart">
+            <button type="button" data-set="cart:out" class="review-chip">Not in cart</button>
+            <button type="button" data-set="cart:in" class="review-chip">In cart</button>
+          </div>
+        </div>
+        <div>
+          <p class="mb-1.5 font-bold">Sample modal</p>
+          <div class="flex flex-wrap gap-1.5" data-group="modal">
+            <button type="button" data-set="modal:closed" class="review-chip">Closed</button>
+            <button type="button" data-set="modal:loading" class="review-chip">Loading</button>
+            <button type="button" data-set="modal:page1" class="review-chip">First page</button>
+            <button type="button" data-set="modal:last" class="review-chip">Last page</button>
+            <button type="button" data-set="modal:end" class="review-chip">End of sample</button>
+            <button type="button" data-set="modal:error" class="review-chip">Error</button>
+          </div>
+        </div>
+        <p class="leading-snug text-[#667085]">
+          Right-click, Ctrl/Cmd+P and Ctrl/Cmd+S are blocked while the sample is open.
+        </p>
+      </div>
+    </div>
+    <style>
+      .review-chip {
+        min-height: 0 !important;
+        min-width: 0 !important;
+        border: 1px solid rgba(0, 38, 59, 0.15);
+        border-radius: 9999px;
+        padding: 4px 10px;
+        font-weight: 600;
+        background: #fff;
+      }
+      .review-chip.is-active {
+        background: #00263b;
+        border-color: #00263b;
+        color: #fff;
+      }
+    </style>
+    <script>
+      (function sampleReader() {
+        var SAMPLE_PAGES = [
+          {
+            kicker: 'E-book sample',
+            title: 'Developer Job Applications & Networking',
+            body: ['Resume strategies that help developers stand out.', 'By James'],
+            cover: true
+          },
+          {
+            kicker: 'Contents',
+            title: 'What you will learn',
+            body: [
+              '1. How recruiters read a developer resume',
+              '2. Reading North American job postings',
+              '3. Keywords that match the role',
+              '4. Writing project bullets with impact',
+              '5. Networking on LinkedIn'
+            ]
+          },
+          {
+            kicker: 'Chapter 1',
+            title: 'How recruiters read a developer resume',
+            body: [
+              'Most recruiters spend less than a minute on the first read. They look for the role title, the tech stack, and proof of impact.',
+              'In this chapter, we look at real resumes from developers hired by Canadian tech companies.'
+            ]
+          },
+          {
+            kicker: 'Chapter 1',
+            title: 'The first six seconds',
+            body: [
+              'Put your target role and main stack at the top. Keep it short.',
+              'A recruiter should know what you do before they reach your experience section.'
+            ]
+          },
+          {
+            kicker: 'Chapter 1',
+            title: 'Proof of impact',
+            body: [
+              'Each bullet should show what you built, how, and what changed.',
+              'Numbers help, but clear outcomes matter more.'
+            ]
+          }
+        ];
+
+        var state = { sample: 'on', auth: 'out', cart: 'out', modal: 'closed', page: 1 };
+        var modal = document.getElementById('sampleModal');
+        var footer = document.getElementById('sampleFooter');
+        var openBtns = document.querySelectorAll('[data-open-sample]');
+        var lastOpener = openBtns[0];
+        var pageNum = document.getElementById('samplePageNum');
+        var pageTotal = document.getElementById('samplePageTotal');
+        var prev = document.getElementById('samplePrev');
+        var next = document.getElementById('sampleNext');
+        var content = document.getElementById('samplePageContent');
+        var wmText = document.getElementById('wmText');
+
+        pageTotal.textContent = String(SAMPLE_PAGES.length);
+
+        function renderPage() {
+          var page = SAMPLE_PAGES[state.page - 1];
+          if (page.cover) {
+            content.className =
+              'absolute inset-0 flex flex-col justify-end bg-navy p-8 sm:p-12';
+            content.innerHTML =
+              '<p class="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-teal">' +
+              page.kicker +
+              '</p><h3 class="mb-4 font-[family-name:var(--font-heading)] text-2xl sm:text-4xl font-bold leading-tight text-white">' +
+              page.title +
+              '</h3>' +
+              page.body
+                .map(function (line) {
+                  return '<p class="text-base text-white/70">' + line + '</p>';
+                })
+                .join('');
+            return;
+          }
+          content.className = 'absolute inset-0 p-8 sm:p-12';
+          content.innerHTML =
+            '<p class="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-teal">' +
+            page.kicker +
+            '</p><h3 class="mb-6 font-[family-name:var(--font-heading)] text-xl sm:text-2xl font-bold leading-tight text-navy">' +
+            page.title +
+            '</h3>' +
+            page.body
+              .map(function (line) {
+                return '<p class="mb-4 text-[0.95rem] leading-relaxed text-[#475467]">' + line + '</p>';
+              })
+              .join('');
+        }
+
+        function showState(name) {
+          document.querySelectorAll('[data-sample-state]').forEach(function (el) {
+            var on = el.getAttribute('data-sample-state') === name;
+            el.classList.toggle('hidden', !on);
+            el.classList.toggle('flex', on);
+          });
+          var showFooter = name === 'page';
+          footer.classList.toggle('hidden', !showFooter);
+          footer.classList.toggle('flex', showFooter);
+        }
+
+        function render() {
+          openBtns.forEach(function (btn) {
+            btn.classList.toggle('hidden', state.sample !== 'on');
+          });
+
+          document.querySelectorAll('[data-cart-button]').forEach(function (btn) {
+            btn.textContent = state.cart === 'in' ? 'Go to cart' : 'Add to cart';
+          });
+
+          wmText.textContent =
+            state.auth === 'in' ? 'jamie.lee@example.com' : 'PREVIEW';
+
+          var isOpen = state.modal !== 'closed';
+          modal.classList.toggle('hidden', !isOpen);
+          document.body.style.overflow = isOpen ? 'hidden' : '';
+
+          if (state.modal === 'loading') showState('loading');
+          else if (state.modal === 'error') showState('error');
+          else if (state.modal === 'end') showState('end');
+          else if (isOpen) {
+            showState('page');
+            renderPage();
+          }
+
+          pageNum.textContent = String(state.page);
+          prev.disabled = state.page <= 1;
+          // Next stays enabled on the last page: it opens the end card.
+          next.disabled = false;
+
+          document.querySelectorAll('#reviewPanel [data-set]').forEach(function (chip) {
+            var parts = chip.getAttribute('data-set').split(':');
+            var key = parts[0];
+            var value = parts[1];
+            var active =
+              key === 'modal'
+                ? (value === 'page1' && state.modal === 'page' && state.page === 1) ||
+                  (value === 'last' && state.modal === 'page' && state.page === SAMPLE_PAGES.length) ||
+                  value === state.modal
+                : state[key] === value;
+            chip.classList.toggle('is-active', active);
+          });
+        }
+
+        function openSample() {
+          state.modal = 'loading';
+          state.page = 1;
+          render();
+          setTimeout(function () {
+            if (state.modal !== 'loading') return;
+            state.modal = 'page';
+            render();
+          }, 700);
+        }
+
+        function closeSample() {
+          state.modal = 'closed';
+          render();
+          lastOpener.focus();
+        }
+
+        function goTo(nextPage) {
+          if (nextPage > SAMPLE_PAGES.length) {
+            state.modal = 'end';
+          } else {
+            state.modal = 'page';
+            state.page = Math.max(1, nextPage);
+          }
+          render();
+        }
+
+        openBtns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            lastOpener = btn;
+            openSample();
+          });
+        });
+        prev.addEventListener('click', function () {
+          goTo(state.page - 1);
+        });
+        next.addEventListener('click', function () {
+          goTo(state.page + 1);
+        });
+        document.querySelectorAll('[data-close-sample]').forEach(function (el) {
+          el.addEventListener('click', closeSample);
+        });
+        document.querySelector('[data-retry-sample]').addEventListener('click', openSample);
+        document.querySelector('[data-restart-sample]').addEventListener('click', function () {
+          goTo(1);
+        });
+
+        document.querySelectorAll('[data-cart-button]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (state.auth === 'out') {
+              alert('Mockup: signed-out users see the existing "Log in to continue" confirm.');
+              return;
+            }
+            if (state.cart === 'in') {
+              alert('Mockup: goes to /mypage/cart');
+              return;
+            }
+            state.cart = 'in';
+            render();
+          });
+        });
+
+        // Keyboard: arrows page through, Esc closes, print/save are blocked.
+        document.addEventListener('keydown', function (event) {
+          if (state.modal === 'closed') return;
+          var key = event.key.toLowerCase();
+          if ((event.ctrlKey || event.metaKey) && (key === 'p' || key === 's')) {
+            event.preventDefault();
+            return;
+          }
+          if (event.key === 'Escape') closeSample();
+          if (state.modal === 'page' || state.modal === 'end') {
+            if (event.key === 'ArrowRight' && state.modal === 'page') goTo(state.page + 1);
+            if (event.key === 'ArrowLeft') goTo(state.modal === 'end' ? SAMPLE_PAGES.length : state.page - 1);
+          }
+        });
+        modal.addEventListener('contextmenu', function (event) {
+          event.preventDefault();
+        });
+
+        // Review panel
+        document.querySelectorAll('#reviewPanel [data-set]').forEach(function (chip) {
+          chip.addEventListener('click', function () {
+            var parts = chip.getAttribute('data-set').split(':');
+            var key = parts[0];
+            var value = parts[1];
+            if (key === 'modal') {
+              if (value === 'page1') {
+                state.modal = 'page';
+                state.page = 1;
+              } else if (value === 'last') {
+                state.modal = 'page';
+                state.page = SAMPLE_PAGES.length;
+              } else {
+                state.modal = value;
+              }
+            } else {
+              state[key] = value;
+              if (key === 'sample' && value === 'off') state.modal = 'closed';
+            }
+            render();
+          });
+        });
+        var panelToggle = document.getElementById('reviewPanelToggle');
+        panelToggle.addEventListener('click', function () {
+          var body = document.getElementById('reviewPanelBody');
+          var hidden = body.classList.toggle('hidden');
+          panelToggle.textContent = hidden ? 'Show' : 'Hide';
+        });
+
+        render();
+      })();
+    </script>
 
     <script>
       (function mobileNav() {

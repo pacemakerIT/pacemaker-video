@@ -150,3 +150,77 @@ it('supports signed PDF URLs and page progress callbacks', async () => {
   await waitFor(() => expect(onPageChange).toHaveBeenLastCalledWith(2, 2));
   expect(mocks.createUrl).not.toHaveBeenCalled();
 });
+
+it('opens the sample for signed-out readers with a PREVIEW watermark', async () => {
+  mocks.auth = {
+    isLoaded: true,
+    isSignedIn: false,
+    user: undefined as never
+  };
+  const { container } = render(<PdfViewer ebookId="ebook-1" mode="preview" />);
+  await screen.findByText('PDF page 1');
+  expect(mocks.fetch).toHaveBeenCalledWith(
+    '/api/ebooks/ebook-1/preview',
+    expect.objectContaining({ cache: 'no-store' })
+  );
+  expect(container.querySelector('svg pattern text')).toHaveTextContent(
+    'PREVIEW'
+  );
+});
+
+it('watermarks the sample with the email of a signed-in reader', async () => {
+  const { container } = render(<PdfViewer ebookId="ebook-1" mode="preview" />);
+  await screen.findByText('PDF page 1');
+  expect(container.querySelector('svg pattern text')).toHaveTextContent(
+    'reader@example.com'
+  );
+});
+
+it('shows the end card after the last sample page and can restart', async () => {
+  render(
+    <PdfViewer
+      ebookId="ebook-1"
+      mode="preview"
+      renderEndOfSample={(restart) => (
+        <button type="button" onClick={restart}>
+          End of sample
+        </button>
+      )}
+    />
+  );
+  await screen.findByText('PDF page 1');
+  const next = screen.getByRole('button', { name: 'Next page' });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.click(next);
+  await screen.findByText('PDF page 2');
+  // Next stays enabled on the last page: it leads to the end card.
+  expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'End of sample' }));
+  expect(await screen.findByText('PDF page 1')).toBeInTheDocument();
+});
+
+it('shows a sample error message when the sample cannot be loaded', async () => {
+  mocks.fetch.mockResolvedValue({
+    ok: false,
+    json: async () => ({ error: 'Sample not found' })
+  });
+  render(<PdfViewer ebookId="ebook-1" mode="preview" />);
+  expect(
+    await screen.findByText("We couldn't load the sample. Please try again.")
+  ).toBeInTheDocument();
+});
+
+it('blocks the print and save shortcuts while reading', async () => {
+  render(<PdfViewer ebookId="ebook-1" />);
+  await screen.findByText('PDF page 1');
+  for (const key of ['p', 's']) {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      ctrlKey: true,
+      cancelable: true
+    });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  }
+});

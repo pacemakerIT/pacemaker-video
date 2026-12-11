@@ -20,6 +20,8 @@ type Props = {
   setThumbnailUrl: (v: string) => void;
   fileUrl: string;
   setFileUrl: (v: string) => void;
+  previewFileUrl: string;
+  setPreviewFileUrl: (v: string) => void;
   errors?: EbookFormErrors;
 };
 

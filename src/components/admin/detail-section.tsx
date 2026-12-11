@@ -12,6 +12,29 @@ import { EbookFormErrors } from '@/types/admin/ebook-form-errors';
 import { resolveImageSrc } from '@/lib/utils';
 import RequiredMark from '@/components/ui/admin/required-mark';
 
+// Ebook PDFs (the full file and the sample) go to the ebook bucket through
+// the admin upload route. Returns the stored URL, or null when it failed.
+async function uploadEbookDocument(
+  file: File,
+  column: 'bucketUrl' | 'previewBucketUrl'
+): Promise<string | null> {
+  const formData = new FormData();
+  formData.append('image', file);
+  formData.append('table', 'Ebook');
+  formData.append('column', column);
+
+  try {
+    const res = await fetch('/api/images/upload', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+    return res.ok && data.image?.url ? (data.image.url as string) : null;
+  } catch {
+    return null;
+  }
+}
+
 type Props = {
   formType: 'course' | 'ebook';
   title: string;
@@ -42,6 +65,8 @@ type Props = {
   setSubDescription?: (v: string) => void;
   fileUrl?: string;
   setFileUrl?: (v: string) => void;
+  previewFileUrl?: string;
+  setPreviewFileUrl?: (v: string) => void;
   errors?: CourseFormErrors | EbookFormErrors;
 };
 
@@ -71,6 +96,8 @@ export default function DetailSection({
   setSubDescription,
   fileUrl,
   setFileUrl,
+  previewFileUrl,
+  setPreviewFileUrl,
   errors
 }: Props) {
   const isEbook = formType === 'ebook';
@@ -79,6 +106,8 @@ export default function DetailSection({
   const ebookErrors = errors as EbookFormErrors | undefined;
   const typeLabel = isEbook ? '전자책' : '강의';
   const [isUploading, setIsUploading] = React.useState(false);
+  const [isPreviewUploading, setIsPreviewUploading] = React.useState(false);
+  const [previewUploadError, setPreviewUploadError] = React.useState('');
 
   const handleThumbnailChange = async (file: File | null) => {
     // course: accept File and upload using type param
@@ -228,25 +257,13 @@ export default function DetailSection({
                   setFileUrl
                     ? async (f: File | null) => {
                         if (!f) {
-                          setFileUrl?.('');
+                          setFileUrl('');
                           return;
                         }
-                        // perform same upload as ebook-detail used to do
                         setIsUploading(true);
                         try {
-                          const formData = new FormData();
-                          formData.append('image', f);
-                          formData.append('table', 'Ebook');
-                          formData.append('column', 'bucketUrl');
-
-                          const res = await fetch('/api/images/upload', {
-                            method: 'POST',
-                            body: formData
-                          });
-                          const data = await res.json();
-                          if (res.ok && data.image?.url) {
-                            setFileUrl?.(data.image.url);
-                          }
+                          const url = await uploadEbookDocument(f, 'bucketUrl');
+                          if (url) setFileUrl(url);
                         } finally {
                           setIsUploading(false);
                         }
@@ -257,6 +274,52 @@ export default function DetailSection({
               <ErrorText message={isEbook ? ebookErrors?.file : undefined} />
             </div>
           </div>
+
+          {/* 샘플 PDF (선택): 구매 전 미리보기 */}
+          {setPreviewFileUrl && (
+            <div className="flex items-start gap-6">
+              <label className="w-[216px] text-left text-pace-lg font-bold mt-3">
+                샘플 PDF (선택)
+              </label>
+              <div className="flex flex-col gap-2 flex-1">
+                <FileUploadInput
+                  placeholder={
+                    isPreviewUploading ? '업로드 중...' : '샘플 PDF 선택'
+                  }
+                  fileUrl={previewFileUrl ?? ''}
+                  fileName={undefined}
+                  onChange={async (f: File | null) => {
+                    setPreviewUploadError('');
+                    if (!f) {
+                      setPreviewFileUrl('');
+                      return;
+                    }
+                    setIsPreviewUploading(true);
+                    try {
+                      const url = await uploadEbookDocument(
+                        f,
+                        'previewBucketUrl'
+                      );
+                      if (url) {
+                        setPreviewFileUrl(url);
+                      } else {
+                        setPreviewUploadError(
+                          '샘플 PDF 업로드에 실패했습니다. 다시 시도해주세요.'
+                        );
+                      }
+                    } finally {
+                      setIsPreviewUploading(false);
+                    }
+                  }}
+                />
+                <p className="text-pace-sm text-pace-gray-500">
+                  올리면 상세 페이지에 &quot;Read a sample&quot; 버튼이
+                  보입니다. 비워두면 미리보기가 없습니다.
+                </p>
+                <ErrorText message={previewUploadError || undefined} />
+              </div>
+            </div>
+          )}
         </>
       ) : (
         <>
