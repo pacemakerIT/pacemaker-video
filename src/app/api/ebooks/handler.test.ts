@@ -1,7 +1,9 @@
+import { PDFDocument } from 'pdf-lib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@clerk/nextjs/server', () => ({
-  auth: vi.fn()
+  auth: vi.fn(),
+  currentUser: vi.fn()
 }));
 
 const prismaMock = {
@@ -26,7 +28,7 @@ vi.mock('@/lib/supabase', () => ({
   s3clientSupabase: {}
 }));
 
-const { auth } = await import('@clerk/nextjs/server');
+const { auth, currentUser } = await import('@clerk/nextjs/server');
 const { createGetHandler } = await import('./handler');
 
 function context(ebookId = 'ebook-123') {
@@ -41,8 +43,13 @@ describe('ebook file handler', () => {
   };
   const GET = createGetHandler(s3Client as never);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    vi.mocked(currentUser).mockResolvedValue({
+      id: 'clerk_user_123',
+      primaryEmailAddress: { emailAddress: 'buyer@example.com' }
+    } as never);
+
     vi.mocked(auth).mockResolvedValue({ userId: 'clerk_user_123' } as never);
     prismaMock.ebook.findUnique.mockResolvedValue({
       id: 'ebook-123',
@@ -54,12 +61,11 @@ describe('ebook file handler', () => {
     prismaMock.orderItem.findFirst.mockResolvedValue({
       id: 'order-item-123'
     });
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
     s3Client.send.mockResolvedValue({
       Body: {
-        [Symbol.asyncIterator]: async function* () {
-          yield Buffer.from('pdf');
-        },
-        destroy: vi.fn()
+        transformToByteArray: () => pdf.save()
       }
     });
   });
@@ -86,7 +92,7 @@ describe('ebook file handler', () => {
     expect(s3Client.send).not.toHaveBeenCalled();
   });
 
-  it('streams purchased ebook PDFs', async () => {
+  it('serves purchased ebook PDFs', async () => {
     const response = await GET(new Request('http://localhost'), context());
 
     expect(response.status).toBe(200);
@@ -99,6 +105,28 @@ describe('ebook file handler', () => {
         })
       })
     );
+  });
+
+  it('does not request the source when the viewer email is missing', async () => {
+    vi.mocked(currentUser).mockResolvedValue(null);
+
+    const response = await GET(new Request('http://localhost'), context());
+
+    expect(response.status).toBe(403);
+    expect(s3Client.send).not.toHaveBeenCalled();
+  });
+
+  it('returns an error when the source PDF cannot be watermarked', async () => {
+    s3Client.send.mockResolvedValue({
+      Body: { transformToByteArray: async () => Buffer.from('invalid PDF') }
+    });
+
+    const response = await GET(new Request('http://localhost'), context());
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      error: 'Unable to prepare the ebook PDF'
+    });
   });
 
   it('hides private ebooks from non-admin users even with a direct file URL', async () => {
@@ -117,7 +145,7 @@ describe('ebook file handler', () => {
     expect(s3Client.send).not.toHaveBeenCalled();
   });
 
-  it('allows admins to stream private ebook PDFs without a purchase', async () => {
+  it('allows admins to read private ebook PDFs without a purchase', async () => {
     prismaMock.ebook.findUnique.mockResolvedValue({
       id: 'ebook-123',
       ebookId: 'private-ebook-file.pdf',

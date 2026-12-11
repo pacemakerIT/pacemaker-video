@@ -1,3 +1,9 @@
+import {
+  PDFDocument,
+  PDFArray,
+  PDFRawStream,
+  decodePDFRawStream
+} from 'pdf-lib';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createGetHandler } from './handler';
 import { NextResponse } from 'next/server';
@@ -5,7 +11,8 @@ import { S3Client } from '@aws-sdk/client-s3';
 import type { Mock } from 'vitest';
 
 vi.mock('@clerk/nextjs/server', () => ({
-  auth: vi.fn()
+  auth: vi.fn(),
+  currentUser: vi.fn()
 }));
 
 const prismaMock = vi.hoisted(() => ({
@@ -32,7 +39,7 @@ vi.mock('@/lib/supabase', () => ({
   s3clientSupabase: {}
 }));
 
-const { auth } = await import('@clerk/nextjs/server');
+const { auth, currentUser } = await import('@clerk/nextjs/server');
 const { GetObjectCommand } = await import('@aws-sdk/client-s3');
 
 describe('GET /api/ebooks/[ebookId]', () => {
@@ -47,6 +54,10 @@ describe('GET /api/ebooks/[ebookId]', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(currentUser).mockResolvedValue({
+      id: 'user_123',
+      primaryEmailAddress: { emailAddress: 'buyer@example.com' }
+    } as never);
 
     (auth as unknown as Mock).mockResolvedValue({
       userId: 'user_123'
@@ -76,20 +87,24 @@ describe('GET /api/ebooks/[ebookId]', () => {
     });
   };
 
-  it('should return PDF stream with correct headers', async () => {
-    const req = createMockRequest();
-    const encoder = new TextEncoder();
-    const uint8Array = encoder.encode('Test PDF content');
-
-    const webStream = new ReadableStream({
-      start(controller) {
-        controller.enqueue(uint8Array);
-        controller.close();
-      }
+  it('blocks opening the PDF URL as a browser navigation', async () => {
+    const request = createMockRequest();
+    vi.spyOn(request.headers, 'get').mockReturnValue('navigate');
+    const response = await GET(request, {
+      params: Promise.resolve({ ebookId })
     });
 
+    expect(response.status).toBe(403);
+    expect(mockS3ClientInstance.send).not.toHaveBeenCalled();
+  });
+
+  it('returns a private PDF with the buyer email on every page', async () => {
+    const req = createMockRequest();
+    const source = await PDFDocument.create();
+    source.addPage();
+    source.addPage();
     mockS3ClientInstance.send.mockResolvedValue({
-      Body: webStream
+      Body: { transformToByteArray: () => source.save() }
     });
 
     const result = await GET(req, {
@@ -102,8 +117,25 @@ describe('GET /api/ebooks/[ebookId]', () => {
 
     expect(result.headers.get('Content-Type')).toBe('application/pdf');
 
-    const text = await result.text();
-    expect(text).toContain('Test PDF content');
+    expect(result.headers.get('Cache-Control')).toBe('private, no-store');
+    const pdf = await PDFDocument.load(await result.arrayBuffer());
+    expect(pdf.getPageCount()).toBe(2);
+    const emailHex = Buffer.from('buyer@example.com')
+      .toString('hex')
+      .toUpperCase();
+    for (const page of pdf.getPages()) {
+      const content = page.node.Contents();
+      expect(content).toBeInstanceOf(PDFArray);
+      const streams = (content as PDFArray)
+        .asArray()
+        .map((ref) => pdf.context.lookup(ref) as PDFRawStream);
+      const operators = streams
+        .map((stream) =>
+          Buffer.from(decodePDFRawStream(stream).decode()).toString()
+        )
+        .join('\n');
+      expect(operators.split(`<${emailHex}> Tj`).length - 1).toBeGreaterThan(6);
+    }
   });
 
   it('should return 401 if the user is not authenticated', async () => {
@@ -146,6 +178,6 @@ describe('GET /api/ebooks/[ebookId]', () => {
 
     expect(result.status).toBe(500);
     const json = await result.json();
-    expect(json).toEqual({ error: 'Failed to fetch file Error: S3 error' });
+    expect(json).toEqual({ error: 'Unable to prepare the ebook PDF' });
   });
 });
