@@ -5,16 +5,21 @@ import { Dialog } from '@headlessui/react';
 import CustomAuthWrapper from '@/components/auth/custom-auth-wrapper';
 
 export default function SignUpModalButton({
-  className
+  className,
+  onOpen
 }: {
   className?: string;
+  onOpen?: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <>
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={() => {
+          onOpen?.();
+          setIsOpen(true);
+        }}
         className={
           className ||
           'flex items-center gap-2 text-pace-base font-normal text-pace-gray-700 hover:text-pace-orange-800'
@@ -26,7 +31,7 @@ export default function SignUpModalButton({
       <Dialog
         open={isOpen}
         onClose={() => setIsOpen(false)}
-        className="relative z-50 font-sans"
+        className="relative z-[120] font-sans"
       >
         {/* 배경 */}
         <div
