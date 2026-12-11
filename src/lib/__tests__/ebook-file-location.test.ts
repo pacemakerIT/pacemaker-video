@@ -4,7 +4,8 @@ vi.mock('@/lib/supabase', () => ({
   ebookBucketName: 'document'
 }));
 
-const { resolveEbookFileLocation } = await import('@/lib/ebook-file-location');
+const { resolveEbookFileLocation, resolveEbookPreviewFileLocation } =
+  await import('@/lib/ebook-file-location');
 
 const supabaseUrl = 'https://project.supabase.co';
 const options = { supabaseUrl, ebookBucket: 'document' };
@@ -88,5 +89,40 @@ describe('resolveEbookFileLocation', () => {
         { supabaseUrl, ebookBucket: '' }
       )
     ).toBeNull();
+  });
+});
+
+describe('resolveEbookPreviewFileLocation', () => {
+  it('reads the sample key from a URL in the ebook bucket', () => {
+    expect(
+      resolveEbookPreviewFileLocation(
+        {
+          previewBucketUrl: `${supabaseUrl}/storage/v1/object/public/document/sample.pdf`
+        },
+        options
+      )
+    ).toEqual({ bucket: 'document', key: 'sample.pdf' });
+  });
+
+  it('returns null when no sample was uploaded', () => {
+    expect(
+      resolveEbookPreviewFileLocation({ previewBucketUrl: null }, options)
+    ).toBeNull();
+    expect(
+      resolveEbookPreviewFileLocation({ previewBucketUrl: '' }, options)
+    ).toBeNull();
+  });
+
+  it('never reads a sample from another bucket or project', () => {
+    for (const previewBucketUrl of [
+      `${supabaseUrl}/storage/v1/object/public/image/sample.pdf`,
+      'https://other.supabase.co/storage/v1/object/public/document/sample.pdf',
+      `${supabaseUrl}/storage/v1/object/public/document/..%2Fsecret.pdf`,
+      'not a url'
+    ]) {
+      expect(
+        resolveEbookPreviewFileLocation({ previewBucketUrl }, options)
+      ).toBeNull();
+    }
   });
 });

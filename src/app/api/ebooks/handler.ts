@@ -6,7 +6,7 @@ import prisma from '@/lib/prisma';
 import { getEbookFileLocation } from '@/lib/ebook-file-location';
 import { getEbookAccessForClerkUserId } from '@/lib/entitlements';
 
-function nodeReadableToWebReadable(
+export function nodeReadableToWebReadable(
   nodeStream: Readable
 ): ReadableStream<Uint8Array> {
   const reader = nodeStream[Symbol.asyncIterator]();

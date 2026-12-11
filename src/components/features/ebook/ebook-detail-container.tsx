@@ -8,7 +8,7 @@ import DetailReviewsSection from '../../common/detail-reviews-section';
 import DetailRelatedContentSection from '../../common/detail-related-content-section';
 import DetailRecommendationSection from '../../common/detail-recommendation-section';
 import { ItemType, TargetAudienceType } from '@prisma/client';
-import { Code, FileText } from 'lucide-react';
+import { BookOpen, BookOpenText, Code, FileText } from 'lucide-react';
 import { RelatedContentItem } from '@/types/video-detail';
 import { useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
@@ -41,6 +41,8 @@ interface EbookDetailContainerProps {
   tableOfContents?: TOCItem[];
   relatedItems?: RelatedContentItem[];
   canAccessEbook?: boolean;
+  /** True when the admin uploaded a sample PDF for this e-book. */
+  hasSample?: boolean;
 }
 
 export default function EbookDetailContainer({
@@ -60,7 +62,8 @@ export default function EbookDetailContainer({
   rating = 5,
   tableOfContents,
   relatedItems = [],
-  canAccessEbook = false
+  canAccessEbook = false,
+  hasSample = false
 }: EbookDetailContainerProps) {
   const { isSignedIn } = useUser();
   const router = useRouter();
@@ -70,6 +73,8 @@ export default function EbookDetailContainer({
   );
 
   const [isReaderOpen, setIsReaderOpen] = useState(false);
+  const [isSampleOpen, setIsSampleOpen] = useState(false);
+  const canReadSample = hasSample && !canAccessEbook;
   const [readingProgress, setReadingProgress] = useState({
     currentPage: 0,
     totalPages: 0
@@ -286,6 +291,14 @@ export default function EbookDetailContainer({
       ? 'Go to Cart'
       : 'Add to Cart';
 
+  const cartButtonText = isInCart ? 'Go to Cart' : 'Add to Cart';
+
+  // The sample reader closes first so the cart and sign-in dialogs show on top.
+  const handleSampleAddToCart = () => {
+    setIsSampleOpen(false);
+    void handleAddToCart();
+  };
+
   const handleContinueReading = () => {
     if (canAccessEbook) {
       setIsReaderOpen(true);
@@ -354,6 +367,15 @@ export default function EbookDetailContainer({
           instructorLabel="Instructor"
           priceLabel="Price"
           itemType={ItemType.EBOOK}
+          secondaryAction={
+            canReadSample
+              ? {
+                  label: 'Read a sample',
+                  icon: <BookOpen className="h-5 w-5" aria-hidden />,
+                  onClick: () => setIsSampleOpen(true)
+                }
+              : undefined
+          }
         />
       )}
       <div
@@ -409,6 +431,53 @@ export default function EbookDetailContainer({
           onOpenChange={setIsReaderOpen}
           initialPage={readingProgress.currentPage || 1}
           onPageChange={handleReaderPageChange}
+        />
+      )}
+      {canReadSample && (
+        <EbookPdfModal
+          ebookId={id}
+          mode="preview"
+          title={title.replace('\n', ' ')}
+          isOpen={isSampleOpen}
+          onOpenChange={setIsSampleOpen}
+          headerAction={
+            <button
+              type="button"
+              onClick={handleSampleAddToCart}
+              className="hidden sm:inline-flex items-center rounded-2xl bg-orange px-5 py-2.5 font-[family-name:var(--font-heading)] text-base font-bold text-white shadow-[0_10px_25px_-5px_rgba(255,79,2,0.3)] transition-all hover:bg-orange-hover hover:scale-[1.02]"
+            >
+              {cartButtonText}
+            </button>
+          }
+          renderEndOfSample={(restart) => (
+            <div className="w-full max-w-[440px] border border-gray-100 bg-white p-8 text-center shadow-card">
+              <span className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-teal/10 text-teal">
+                <BookOpenText className="h-7 w-7" aria-hidden />
+              </span>
+              <h3 className="mb-2 font-[family-name:var(--font-heading)] text-xl font-bold tracking-tight text-navy">
+                That&apos;s the end of the sample.
+              </h3>
+              <p className="mb-7 text-base leading-relaxed text-body">
+                Get the full e-book to keep reading.
+              </p>
+              <div className="flex flex-col gap-3">
+                <button
+                  type="button"
+                  onClick={handleSampleAddToCart}
+                  className="flex w-full items-center justify-center rounded-2xl bg-orange py-4 font-[family-name:var(--font-heading)] text-lg font-bold text-white shadow-[0_4px_12px_rgba(255,79,2,0.3)] transition-all hover:bg-orange-hover hover:scale-[1.02]"
+                >
+                  {cartButtonText}
+                </button>
+                <button
+                  type="button"
+                  onClick={restart}
+                  className="flex w-full items-center justify-center rounded-2xl border border-navy/15 bg-white py-4 font-[family-name:var(--font-heading)] text-lg font-bold text-navy transition-all hover:border-teal/30 hover:bg-teal/5 hover:text-teal hover:scale-[1.02]"
+                >
+                  Read the sample again
+                </button>
+              </div>
+            </div>
+          )}
         />
       )}
       <ConfirmModal

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemType } from '@prisma/client';
 import EbookDetailContainer from './ebook-detail-container';
@@ -43,15 +49,22 @@ vi.mock('../../common/detail-hero-section', () => ({
     buttonText,
     onAddToCart,
     onToggleLike,
-    isLiked
+    isLiked,
+    secondaryAction
   }: {
     buttonText: string;
     onAddToCart?: () => void;
     onToggleLike?: (next: boolean) => void;
     isLiked?: boolean;
+    secondaryAction?: { label: string; onClick: () => void };
   }) => (
     <>
       <button onClick={onAddToCart}>{buttonText}</button>
+      {secondaryAction && (
+        <button onClick={secondaryAction.onClick}>
+          {secondaryAction.label}
+        </button>
+      )}
       <button
         aria-label="like"
         aria-pressed={isLiked}
@@ -74,8 +87,30 @@ vi.mock('./ebook-purchased-hero', () => ({
 }));
 
 vi.mock('./ebook-pdf-modal', () => ({
-  default: ({ isOpen, ebookId }: { isOpen: boolean; ebookId: string }) =>
-    isOpen ? <div data-testid="pdf-reader">{ebookId}</div> : null
+  default: ({
+    isOpen,
+    ebookId,
+    mode = 'full',
+    headerAction,
+    renderEndOfSample
+  }: {
+    isOpen: boolean;
+    ebookId: string;
+    mode?: 'full' | 'preview';
+    headerAction?: React.ReactNode;
+    renderEndOfSample?: (restart: () => void) => React.ReactNode;
+  }) =>
+    isOpen ? (
+      mode === 'preview' ? (
+        <div data-testid="sample-reader">
+          {ebookId}
+          <div data-testid="sample-header">{headerAction}</div>
+          <div data-testid="sample-end">{renderEndOfSample?.(() => {})}</div>
+        </div>
+      ) : (
+        <div data-testid="pdf-reader">{ebookId}</div>
+      )
+    ) : null
 }));
 
 vi.mock('@/components/common/confirm-modal', () => ({
@@ -202,6 +237,66 @@ describe('EbookDetailContainer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue reading' }));
 
     expect(screen.getByTestId('pdf-reader')).toHaveTextContent('ebook-1');
+  });
+
+  it('hides the sample button when no sample was uploaded', () => {
+    render(<EbookDetailContainer id="ebook-1" />);
+
+    expect(
+      screen.queryByRole('button', { name: 'Read a sample' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('hides the sample button once the ebook is purchased', () => {
+    render(<EbookDetailContainer id="ebook-1" canAccessEbook hasSample />);
+
+    expect(
+      screen.queryByRole('button', { name: 'Read a sample' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens the sample reader for signed-out visitors', () => {
+    mocks.useUser.mockReturnValue({ isSignedIn: false });
+    render(<EbookDetailContainer id="ebook-1" hasSample />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Read a sample' }));
+
+    expect(screen.getByTestId('sample-reader')).toHaveTextContent('ebook-1');
+    expect(screen.queryByTestId('pdf-reader')).not.toBeInTheDocument();
+  });
+
+  it('closes the sample and asks signed-out visitors to log in from the end card', () => {
+    mocks.useUser.mockReturnValue({ isSignedIn: false });
+    render(<EbookDetailContainer id="ebook-1" hasSample />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Read a sample' }));
+    expect(
+      screen.getByText("That's the end of the sample.")
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByTestId('sample-end')).getByRole('button', {
+        name: 'Add to Cart'
+      })
+    );
+
+    expect(screen.queryByTestId('sample-reader')).not.toBeInTheDocument();
+    expect(screen.getByText('로그인 필요')).toBeInTheDocument();
+    expect(mocks.addToCart).not.toHaveBeenCalled();
+  });
+
+  it('adds to cart from the sample header for signed-in readers', async () => {
+    render(<EbookDetailContainer id="ebook-1" hasSample />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Read a sample' }));
+    fireEvent.click(
+      within(screen.getByTestId('sample-header')).getByRole('button', {
+        name: 'Add to Cart'
+      })
+    );
+
+    await waitFor(() => {
+      expect(mocks.addToCart).toHaveBeenCalledWith('ebook-1', ItemType.EBOOK);
+    });
   });
 
   it('renders the sub description and keeps the toc in the side column', () => {
