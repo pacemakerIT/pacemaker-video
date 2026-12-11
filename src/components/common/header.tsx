@@ -115,6 +115,8 @@ export function Header() {
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className="w-10 h-10 flex items-center justify-center rounded-lg bg-gray-50 border border-gray-100"
             aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="mobile-navigation"
           >
             {isMobileMenuOpen ? (
               <X size={20} className="text-navy" />
@@ -127,6 +129,7 @@ export function Header() {
 
       {/* Mobile Navigation Panel - Positioned absolutely below the header */}
       <div
+        id="mobile-navigation"
         className={`absolute top-full left-0 right-0 z-[90] md:hidden bg-white border-b border-gray-100 shadow-2xl transition-all duration-300 ease-in-out origin-top ${
           isMobileMenuOpen
             ? 'opacity-100 translate-y-0 scale-y-100'
@@ -287,8 +290,14 @@ export function Header() {
 
           <div className="mt-4 flex flex-col gap-3">
             <Show when="signed-out">
-              <SignInModalButton className="w-full h-12 rounded-xl border border-gray-200 text-base font-bold text-navy hover:bg-gray-50" />
-              <SignUpModalButton className="w-full h-12 rounded-xl text-base font-bold text-white bg-navy hover:bg-navy/90" />
+              <SignInModalButton
+                onOpen={() => setIsMobileMenuOpen(false)}
+                className="w-full h-12 rounded-xl border border-gray-200 text-base font-bold text-navy hover:bg-gray-50"
+              />
+              <SignUpModalButton
+                onOpen={() => setIsMobileMenuOpen(false)}
+                className="w-full h-12 rounded-xl text-base font-bold text-white bg-navy hover:bg-navy/90"
+              />
             </Show>
             <Show when="signed-in">
               <Link
