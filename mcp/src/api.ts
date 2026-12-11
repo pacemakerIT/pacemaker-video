@@ -172,7 +172,7 @@ export class PacemakerApi {
         case 403:
           if (serverCode === 'insufficient_scope') {
             throw new UserFacingError(
-              'This Pacemaker sign-in does not allow editing main visuals. Run sign_out, then sign in again and allow editing.'
+              'This Pacemaker sign-in does not have permission for this action. Run sign_out, then sign in again and allow all requested permissions.'
             );
           }
           throw new UserFacingError(

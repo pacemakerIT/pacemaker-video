@@ -4,6 +4,7 @@ import {
   ConfigError,
   hostIdFromClientName,
   loadConfig,
+  OAUTH_SCOPES,
   redirectUriFor
 } from './config.ts';
 
@@ -387,6 +388,29 @@ describe('loadConfig', () => {
       loadConfig({ ...BASE_ENV, PACEMAKER_MCP_HOST: 'codex' }).hostId,
       'codex'
     );
+  });
+});
+
+describe('OAUTH_SCOPES', () => {
+  it('requests exactly the scopes that exist in Clerk', () => {
+    assert.deepEqual(
+      [...OAUTH_SCOPES].sort(),
+      [
+        'mcp:instructor:read',
+        'mcp:main-visual:read',
+        'mcp:main-visual:write',
+        'mcp:workshop:read',
+        'offline_access',
+        'openid'
+      ].sort()
+    );
+  });
+
+  it('has no duplicate or blank entries', () => {
+    assert.equal(new Set(OAUTH_SCOPES).size, OAUTH_SCOPES.length);
+    for (const scope of OAUTH_SCOPES) {
+      assert.match(scope, /^\S+$/);
+    }
   });
 });
 

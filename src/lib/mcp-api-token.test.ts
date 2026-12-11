@@ -1,8 +1,12 @@
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { McpScopeError } from '@/lib/mcp-scope-error';
 import {
+  MCP_INSTRUCTOR_READ_SCOPE,
   MCP_MAIN_VISUAL_READ_SCOPE,
+  MCP_MAIN_VISUAL_WRITE_SCOPE,
+  MCP_WORKSHOP_READ_SCOPE,
   signMcpApiAccessToken,
   verifyMcpApiAccessToken
 } from '@/lib/mcp-api-token';
@@ -183,5 +187,80 @@ describe('MCP API access token', () => {
         MCP_MAIN_VISUAL_READ_SCOPE
       )
     ).rejects.toThrow();
+  });
+  describe('instructor and workshop read scopes', () => {
+    it('uses the exact scope keys that exist in Clerk', () => {
+      expect(MCP_INSTRUCTOR_READ_SCOPE).toBe('mcp:instructor:read');
+      expect(MCP_WORKSHOP_READ_SCOPE).toBe('mcp:workshop:read');
+    });
+
+    it('accepts each new scope only for its own route', async () => {
+      const token = await signMcpApiAccessToken({
+        subject: 'user_test_admin',
+        clientId: 'test-clerk-oauth-client',
+        scopes: [MCP_INSTRUCTOR_READ_SCOPE]
+      });
+
+      await expect(
+        verifyMcpApiAccessToken(token, MCP_INSTRUCTOR_READ_SCOPE)
+      ).resolves.toMatchObject({ scopes: [MCP_INSTRUCTOR_READ_SCOPE] });
+      for (const other of [
+        MCP_WORKSHOP_READ_SCOPE,
+        MCP_MAIN_VISUAL_READ_SCOPE,
+        MCP_MAIN_VISUAL_WRITE_SCOPE
+      ]) {
+        await expect(verifyMcpApiAccessToken(token, other)).rejects.toThrow(
+          McpScopeError
+        );
+      }
+    });
+
+    it('does not let a main visual token read instructors or workshops', async () => {
+      const token = await signMcpApiAccessToken({
+        subject: 'user_test_admin',
+        clientId: 'test-clerk-oauth-client',
+        scopes: [MCP_MAIN_VISUAL_READ_SCOPE, MCP_MAIN_VISUAL_WRITE_SCOPE]
+      });
+
+      for (const required of [
+        MCP_INSTRUCTOR_READ_SCOPE,
+        MCP_WORKSHOP_READ_SCOPE
+      ]) {
+        await expect(
+          verifyMcpApiAccessToken(token, required)
+        ).rejects.toMatchObject({ requiredScope: required });
+      }
+    });
+
+    it('rejects look-alike scopes instead of matching a prefix or case variant', async () => {
+      for (const scope of [
+        'mcp:instructor',
+        'mcp:instructor:read:extra',
+        'mcp:instructor:write',
+        'MCP:INSTRUCTOR:READ',
+        'mcp:instructors:read'
+      ]) {
+        const token = await createSignedJwt(privateKey, { scope });
+        await expect(
+          verifyMcpApiAccessToken(token, MCP_INSTRUCTOR_READ_SCOPE)
+        ).rejects.toThrow(McpScopeError);
+      }
+    });
+
+    it('accepts all granted scopes separated by extra spaces', async () => {
+      const token = await createSignedJwt(privateKey, {
+        scope: `${MCP_MAIN_VISUAL_READ_SCOPE}  ${MCP_INSTRUCTOR_READ_SCOPE} ${MCP_WORKSHOP_READ_SCOPE}`
+      });
+
+      await expect(
+        verifyMcpApiAccessToken(token, MCP_WORKSHOP_READ_SCOPE)
+      ).resolves.toMatchObject({
+        scopes: [
+          MCP_MAIN_VISUAL_READ_SCOPE,
+          MCP_INSTRUCTOR_READ_SCOPE,
+          MCP_WORKSHOP_READ_SCOPE
+        ]
+      });
+    });
   });
 });
