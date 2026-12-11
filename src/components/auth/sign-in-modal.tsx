@@ -10,7 +10,11 @@ interface SignInModalProps {
 
 export default function SignInModal({ isOpen, onClose }: SignInModalProps) {
   return (
-    <Dialog open={isOpen} onClose={onClose} className="relative z-50 font-sans">
+    <Dialog
+      open={isOpen}
+      onClose={onClose}
+      className="relative z-[120] font-sans"
+    >
       {/* 배경 어둡게 */}
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-sm"
