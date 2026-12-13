@@ -7,6 +7,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 }));
 
 const tx = {
+  $queryRaw: vi.fn(),
   cart: {
     findMany: vi.fn()
   },
@@ -27,7 +28,8 @@ const tx = {
   },
   order: {
     findFirst: vi.fn(),
-    create: vi.fn()
+    create: vi.fn(),
+    update: vi.fn()
   }
 };
 
@@ -36,6 +38,7 @@ const prismaMock = {
     findUnique: vi.fn()
   },
   order: {
+    findMany: vi.fn(),
     update: vi.fn()
   },
   $transaction: vi.fn()
@@ -97,6 +100,7 @@ describe('POST /api/stripe/create-checkout-session', () => {
       callback(tx)
     );
     prismaMock.order.update.mockResolvedValue({});
+    prismaMock.order.findMany.mockResolvedValue([]);
     tx.cart.findMany.mockResolvedValue([
       {
         id: 'cart-1',
@@ -125,6 +129,47 @@ describe('POST /api/stripe/create-checkout-session', () => {
       url: 'https://checkout.stripe.test/session'
     });
   });
+
+  it.each([
+    { occupied: 14, expectedStatus: 201 },
+    { occupied: 15, expectedStatus: 409 }
+  ])(
+    'returns $expectedStatus for $occupied occupied workshop seats',
+    async ({ occupied, expectedStatus }) => {
+      tx.cart.findMany.mockResolvedValue([
+        { id: 'cart-1', itemId: courseId, itemType: ItemType.WORKSHOP }
+      ]);
+      tx.workshop.findUnique.mockResolvedValue({
+        id: courseId,
+        title: 'Interview Workshop',
+        price: 49.99
+      });
+      tx.$queryRaw
+        .mockResolvedValueOnce([{ id: courseId }])
+        .mockResolvedValueOnce([{ occupied }]);
+      tx.order.update.mockResolvedValue({});
+
+      const response = await POST(
+        createRequest({
+          items: [{ itemId: courseId, itemType: ItemType.WORKSHOP }]
+        })
+      );
+
+      expect(response.status).toBe(expectedStatus);
+      if (expectedStatus === 409) {
+        expect(await response.json()).toEqual({
+          error: 'Interview Workshop is sold out.'
+        });
+        expect(tx.order.create).not.toHaveBeenCalled();
+        expect(stripeSessionCreateMock).not.toHaveBeenCalled();
+      } else {
+        expect(tx.order.update).toHaveBeenCalledWith({
+          where: { id: orderId },
+          data: { stripeCheckoutSessionId: 'cs_test_123' }
+        });
+      }
+    }
+  );
 
   it('returns 401 when the user is not authenticated', async () => {
     (auth as unknown as Mock).mockResolvedValue({ userId: null });
