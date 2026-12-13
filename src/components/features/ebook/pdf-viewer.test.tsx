@@ -86,6 +86,16 @@ it('loads the API PDF and reports page progress', async () => {
   );
 });
 
+it('resumes from the saved page when the PDF loads', async () => {
+  const onPageChange = vi.fn();
+  render(
+    <PdfViewer ebookId="ebook-1" initialPage={2} onPageChange={onPageChange} />
+  );
+
+  await screen.findByText('PDF page 2');
+  expect(onPageChange).toHaveBeenLastCalledWith(2, 2);
+});
+
 it('waits for authentication before requesting the PDF', () => {
   mocks.auth.isLoaded = false;
   render(<PdfViewer ebookId="ebook-1" />);

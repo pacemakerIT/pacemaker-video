@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import SectionHeader from '../../common/section-header';
 import ExpandableCards from '../../common/expandable-cards';
 import DetailHeroSection from '../../common/detail-hero-section';
@@ -74,6 +74,72 @@ export default function EbookDetailContainer({
     currentPage: 0,
     totalPages: 0
   });
+
+  useEffect(() => {
+    if (!canAccessEbook) return;
+
+    const controller = new AbortController();
+
+    const loadProgress = async () => {
+      try {
+        const response = await fetch(`/api/ebooks/${id}/progress`, {
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error('Failed to load reading progress');
+
+        const progress = (await response.json()) as {
+          currentPage?: number;
+          totalPages?: number;
+        };
+        const currentPage =
+          typeof progress.currentPage === 'number' ? progress.currentPage : 0;
+        const totalPages =
+          typeof progress.totalPages === 'number' ? progress.totalPages : 0;
+
+        if (currentPage > 0 && totalPages > 0) {
+          setReadingProgress({
+            currentPage: Math.min(currentPage, totalPages),
+            totalPages
+          });
+          window.localStorage.setItem(
+            `ebook-reading-progress:${id}`,
+            JSON.stringify({ currentPage, totalPages })
+          );
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+
+      try {
+        const stored = window.localStorage.getItem(
+          `ebook-reading-progress:${id}`
+        );
+        if (!stored) return;
+
+        const parsed = JSON.parse(stored) as {
+          currentPage?: number;
+          totalPages?: number;
+        };
+        const currentPage =
+          typeof parsed.currentPage === 'number' ? parsed.currentPage : 0;
+        const totalPages =
+          typeof parsed.totalPages === 'number' ? parsed.totalPages : 0;
+
+        if (currentPage > 0 && totalPages > 0) {
+          setReadingProgress({
+            currentPage: Math.min(currentPage, totalPages),
+            totalPages
+          });
+        }
+      } catch {
+        // Ignore unavailable or malformed local storage data.
+      }
+    };
+
+    void loadProgress();
+    return () => controller.abort();
+  }, [id, canAccessEbook]);
 
   const [modalConfig, setModalConfig] = useState<{
     isOpen: boolean;
@@ -234,8 +300,27 @@ export default function EbookDetailContainer({
   const handleReaderPageChange = useCallback(
     (currentPage: number, totalPages: number) => {
       setReadingProgress({ currentPage, totalPages });
+
+      try {
+        window.localStorage.setItem(
+          `ebook-reading-progress:${id}`,
+          JSON.stringify({ currentPage, totalPages })
+        );
+      } catch {
+        // The in-memory progress still works if local storage is unavailable.
+      }
+
+      if (totalPages > 0 && currentPage >= 0) {
+        void fetch(`/api/ebooks/${id}/progress`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentPage, totalPages })
+        }).catch(() => {
+          // Keep local progress if the server is temporarily unavailable.
+        });
+      }
     },
-    []
+    [id]
   );
 
   const progressPercent = readingProgress.totalPages
@@ -322,6 +407,7 @@ export default function EbookDetailContainer({
           title={title.replace('\n', ' ')}
           isOpen={isReaderOpen}
           onOpenChange={setIsReaderOpen}
+          initialPage={readingProgress.currentPage || 1}
           onPageChange={handleReaderPageChange}
         />
       )}

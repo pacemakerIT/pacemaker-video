@@ -36,6 +36,17 @@ const run = (command, args, options = {}) =>
     ...options
   }).toString();
 
+// On Windows `npm` is npm.cmd and node_modules/.bin/mcpb is a shell script, and
+// neither can be started without a shell. Run their JavaScript entry points
+// with the current Node instead, which behaves the same on every platform.
+const runNpm = (args) => {
+  const npmCli = process.env.npm_execpath;
+  if (npmCli && /\.c?js$/.test(npmCli)) {
+    return run(process.execPath, [npmCli, ...args]);
+  }
+  return run('npm', args, { shell: process.platform === 'win32' });
+};
+
 fs.rmSync(buildDir, { recursive: true, force: true });
 fs.mkdirSync(path.join(stage, 'server'), { recursive: true });
 
@@ -85,7 +96,7 @@ for (const platform of PLATFORMS) {
     continue;
   }
 
-  const tarballName = run('npm', [
+  const tarballName = runNpm([
     'pack',
     `${name}@${entry.version}`,
     '--pack-destination',
@@ -107,10 +118,17 @@ for (const platform of PLATFORMS) {
 fs.rmSync(tmp, { recursive: true, force: true });
 
 // 4) Pack and validate with the MCPB CLI.
-const mcpb = path.join(root, 'node_modules/.bin/mcpb');
+const mcpb = path.join(
+  root,
+  'node_modules/@anthropic-ai/mcpb/dist/cli/cli.js'
+);
 const out = path.join(buildDir, `pacemaker-admin-${pkg.version}.mcpb`);
-run(mcpb, ['validate', path.join(stage, 'manifest.json')]);
-run(mcpb, ['pack', stage, out]);
+run(process.execPath, [
+  mcpb,
+  'validate',
+  path.join(stage, 'manifest.json')
+]);
+run(process.execPath, [mcpb, 'pack', stage, out]);
 
 const size = (fs.statSync(out).size / 1024 / 1024).toFixed(1);
 const sha = createHash('sha256').update(fs.readFileSync(out)).digest('hex');

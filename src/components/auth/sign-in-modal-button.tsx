@@ -5,16 +5,21 @@ import SignInModal from '@/components/auth/sign-in-modal';
 import Image from 'next/image';
 
 export default function SignInModalButton({
-  className
+  className,
+  onOpen
 }: {
   className?: string;
+  onOpen?: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <>
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={() => {
+          onOpen?.();
+          setIsOpen(true);
+        }}
         className={
           className ||
           'flex items-center gap-2 text-pace-base font-normal text-pace-orange-800 hover:text-pace-orange-600'

@@ -22,6 +22,7 @@ interface EbookPdfModalProps {
   title: string;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
+  initialPage?: number;
   onPageChange?: (page: number, totalPages: number) => void;
 }
 
@@ -30,6 +31,7 @@ export default function EbookPdfModal({
   title,
   isOpen,
   onOpenChange,
+  initialPage = 1,
   onPageChange
 }: EbookPdfModalProps) {
   return (
@@ -63,7 +65,11 @@ export default function EbookPdfModal({
 
         <div className="min-h-0 min-w-0 overflow-hidden bg-gray-soft">
           {isOpen && (
-            <PdfViewer ebookId={ebookId} onPageChange={onPageChange} />
+            <PdfViewer
+              ebookId={ebookId}
+              initialPage={initialPage}
+              onPageChange={onPageChange}
+            />
           )}
         </div>
       </DialogContent>
