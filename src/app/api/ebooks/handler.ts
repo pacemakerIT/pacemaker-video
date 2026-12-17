@@ -1,32 +1,12 @@
-import { auth } from '@clerk/nextjs/server';
+import { auth, currentUser } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { Readable } from 'stream';
+import { watermarkEbookPdf } from '@/lib/ebook-watermark';
 import prisma from '@/lib/prisma';
 import { getEbookFileLocation } from '@/lib/ebook-file-location';
 import { getEbookAccessForClerkUserId } from '@/lib/entitlements';
 
-function nodeReadableToWebReadable(
-  nodeStream: Readable
-): ReadableStream<Uint8Array> {
-  const reader = nodeStream[Symbol.asyncIterator]();
-
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const { value, done } = await reader.next();
-      if (done) {
-        controller.close();
-      } else {
-        controller.enqueue(new Uint8Array(value));
-      }
-    },
-    cancel() {
-      nodeStream.destroy();
-    }
-  });
-}
-
-export function createGetHandler(s3Client: S3Client) {
+export function createGetHandler(s3Client: S3Client, idField = 'ebookId') {
   return async function GET(
     req: Request,
     { params }: { params: Promise<{ ebookId: string }> }
@@ -40,7 +20,17 @@ export function createGetHandler(s3Client: S3Client) {
     }
 
     if (!ebookId) {
-      return NextResponse.json({ error: 'Missing ebookId' }, { status: 400 });
+      return NextResponse.json(
+        { error: `Missing ${idField}` },
+        { status: 400 }
+      );
+    }
+
+    if (req.headers.get('sec-fetch-mode') === 'navigate') {
+      return NextResponse.json(
+        { error: 'Open this ebook from the ebook reader.' },
+        { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     try {
@@ -86,19 +76,33 @@ export function createGetHandler(s3Client: S3Client) {
         );
       }
 
-      const command = new GetObjectCommand({
-        Bucket: location.bucket,
-        Key: location.key
-      });
+      const viewer = await currentUser();
+      const email = viewer?.primaryEmailAddress?.emailAddress?.trim();
+      if (viewer?.id !== session.userId || !email) {
+        return NextResponse.json(
+          { error: 'Unable to verify the viewer email' },
+          { status: 403 }
+        );
+      }
 
-      const response = await s3Client.send(command);
-      const stream = response.Body as Readable;
+      const { Body } = await s3Client.send(
+        new GetObjectCommand({ Bucket: location.bucket, Key: location.key })
+      );
+      if (!Body) {
+        return NextResponse.json(
+          { error: 'Ebook file not found' },
+          { status: 404 }
+        );
+      }
 
-      const webStream = nodeReadableToWebReadable(stream);
-
-      return new NextResponse(webStream, {
+      const pdf = await watermarkEbookPdf(
+        await Body.transformToByteArray(),
+        email
+      );
+      return new NextResponse(Uint8Array.from(pdf), {
         headers: {
-          'Content-Type': 'application/pdf'
+          'Content-Type': 'application/pdf',
+          'Cache-Control': 'private, no-store'
         }
       });
     } catch (error) {
@@ -110,7 +114,7 @@ export function createGetHandler(s3Client: S3Client) {
       }
 
       return NextResponse.json(
-        { error: 'Failed to fetch file ' + error },
+        { error: 'Unable to prepare the ebook PDF' },
         { status: 500 }
       );
     }
