@@ -27,5 +27,10 @@
     "@types/node": "^24.19.2",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "external-editor": {
+      "tmp": "^0.2.6"
+    }
   }
 }
