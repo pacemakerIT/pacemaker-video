@@ -358,6 +358,11 @@ export default function PdfViewer({
       </div>
     ) : (
       <Document
+        // react-pdf 11 suspends by default. The nearest boundary is the
+        // next/dynamic loader above this viewer, which would hide it, rerun its
+        // fetch effect and load the PDF again forever. Keep the loading and
+        // error props in charge instead.
+        suspense={false}
         file={pdfUrl}
         onLoadSuccess={({ numPages: total }) => setNumPages(total)}
         onLoadError={() => setError('PDF 파일을 여는 중 문제가 발생했습니다.')}
