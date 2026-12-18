@@ -440,15 +440,6 @@ export default function EbookDetailContainer({
           title={title.replace('\n', ' ')}
           isOpen={isSampleOpen}
           onOpenChange={setIsSampleOpen}
-          headerAction={
-            <button
-              type="button"
-              onClick={handleSampleAddToCart}
-              className="hidden sm:inline-flex items-center rounded-2xl bg-orange px-5 py-2.5 font-[family-name:var(--font-heading)] text-base font-bold text-white shadow-[0_10px_25px_-5px_rgba(255,79,2,0.3)] transition-all hover:bg-orange-hover hover:scale-[1.02]"
-            >
-              {cartButtonText}
-            </button>
-          }
           renderEndOfSample={(restart) => (
             <div className="w-full max-w-[440px] border border-gray-100 bg-white p-8 text-center shadow-card">
               <span className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-teal/10 text-teal">
@@ -471,7 +462,7 @@ export default function EbookDetailContainer({
                 <button
                   type="button"
                   onClick={restart}
-                  className="flex w-full items-center justify-center rounded-2xl border border-navy/15 bg-white py-4 font-[family-name:var(--font-heading)] text-lg font-bold text-navy transition-all hover:border-teal/30 hover:bg-teal/5 hover:text-teal hover:scale-[1.02]"
+                  className="flex w-full items-center justify-center rounded-2xl border border-navy/15 bg-white py-4 font-[family-name:var(--font-heading)] text-lg font-bold text-navy transition-all hover:border-teal/20 hover:bg-teal/10 hover:text-teal hover:scale-[1.02]"
                 >
                   Read the sample again
                 </button>

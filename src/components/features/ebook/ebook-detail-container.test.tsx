@@ -91,20 +91,17 @@ vi.mock('./ebook-pdf-modal', () => ({
     isOpen,
     ebookId,
     mode = 'full',
-    headerAction,
     renderEndOfSample
   }: {
     isOpen: boolean;
     ebookId: string;
     mode?: 'full' | 'preview';
-    headerAction?: React.ReactNode;
     renderEndOfSample?: (restart: () => void) => React.ReactNode;
   }) =>
     isOpen ? (
       mode === 'preview' ? (
         <div data-testid="sample-reader">
           {ebookId}
-          <div data-testid="sample-header">{headerAction}</div>
           <div data-testid="sample-end">{renderEndOfSample?.(() => {})}</div>
         </div>
       ) : (
@@ -284,12 +281,17 @@ describe('EbookDetailContainer', () => {
     expect(mocks.addToCart).not.toHaveBeenCalled();
   });
 
-  it('adds to cart from the sample header for signed-in readers', async () => {
+  it('adds to cart from the end card for signed-in readers', async () => {
     render(<EbookDetailContainer id="ebook-1" hasSample />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Read a sample' }));
+    expect(
+      within(screen.getByTestId('sample-reader')).getAllByRole('button', {
+        name: 'Add to Cart'
+      })
+    ).toHaveLength(1);
     fireEvent.click(
-      within(screen.getByTestId('sample-header')).getByRole('button', {
+      within(screen.getByTestId('sample-end')).getByRole('button', {
         name: 'Add to Cart'
       })
     );

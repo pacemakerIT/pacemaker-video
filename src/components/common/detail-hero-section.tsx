@@ -158,7 +158,7 @@ export default function DetailHeroSection({
                 <button
                   type="button"
                   onClick={secondaryAction.onClick}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-navy/15 bg-white py-4 px-4 font-heading text-base md:text-lg font-bold text-navy transition-all hover:border-teal/30 hover:bg-teal/5 hover:text-teal hover:scale-[1.02]"
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-navy/15 bg-white py-4 px-4 font-heading text-base md:text-lg font-bold text-navy transition-all hover:border-teal/20 hover:bg-teal/10 hover:text-teal hover:scale-[1.02]"
                 >
                   {secondaryAction.icon}
                   {secondaryAction.label}
