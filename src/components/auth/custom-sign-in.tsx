@@ -1,11 +1,11 @@
 'use client';
 
-import { useClerk } from '@clerk/nextjs';
 import { useSignIn } from '@clerk/nextjs/legacy';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SignInWithGoogleButton from '@/components/auth/sign-in-google-button';
 import CodeInput from '@/components/auth/code-input';
+import ForgotPassword from '@/components/auth/forgot-password';
 
 type Props = {
   closeModal?: () => void;
@@ -32,7 +32,6 @@ type SignInAttemptResult = {
 
 export default function CustomSignIn({ closeModal, switchToSignUp }: Props) {
   const { isLoaded, signIn, setActive } = useSignIn();
-  const clerk = useClerk();
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -44,19 +43,7 @@ export default function CustomSignIn({ closeModal, switchToSignUp }: Props) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-
-  // Password resets run on Clerk's hosted page, so a new password is never
-  // typed into a page we serve.
-  const goToHostedPasswordReset = () => {
-    const emailAddress = email.trim();
-    // Come back to the page the modal was opened on; from /sign-in, go home.
-    const { pathname, href, origin } = window.location;
-    const redirectUrl = pathname.startsWith('/sign-in') ? `${origin}/` : href;
-    void clerk.redirectToSignIn({
-      redirectUrl,
-      ...(emailAddress ? { initialValues: { emailAddress } } : {})
-    });
-  };
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
 
   const leaveSignIn = () => {
     closeModal?.();
@@ -131,7 +118,7 @@ export default function CustomSignIn({ closeModal, switchToSignUp }: Props) {
         await prepareEmailSecondFactor(signIn, result);
       } else if (result.status === 'needs_new_password') {
         // The account must set a new password first: send them through reset.
-        goToHostedPasswordReset();
+        setIsResettingPassword(true);
       } else {
         setError('Additional verification required to finish signing in.');
       }
@@ -198,6 +185,24 @@ export default function CustomSignIn({ closeModal, switchToSignUp }: Props) {
       setIsSubmitting(false);
     }
   };
+
+  if (isResettingPassword && !isVerifyingCode) {
+    return (
+      <ForgotPassword
+        initialEmail={email}
+        onBack={() => {
+          setIsResettingPassword(false);
+          setError('');
+          setNotice('');
+        }}
+        onNeedsSecondFactor={async (result) => {
+          setIsResettingPassword(false);
+          await prepareEmailSecondFactor(result, result);
+        }}
+        onFinish={leaveSignIn}
+      />
+    );
+  }
 
   if (isVerifyingCode) {
     return (
@@ -300,7 +305,10 @@ export default function CustomSignIn({ closeModal, switchToSignUp }: Props) {
             <div className="mt-2 flex justify-end">
               <button
                 type="button"
-                onClick={goToHostedPasswordReset}
+                onClick={() => {
+                  setError('');
+                  setIsResettingPassword(true);
+                }}
                 className="min-h-[44px] text-sm font-semibold text-navy underline hover:text-orange transition-colors cursor-pointer"
               >
                 Forgot password?
