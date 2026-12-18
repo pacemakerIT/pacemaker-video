@@ -26,6 +26,8 @@ export type EbookData = {
   time?: string;
   thumbnailUrl: string;
   fileUrl: string;
+  // Optional sample PDF shown before purchase. Empty means no sample.
+  previewFileUrl?: string;
   visualTitle: string;
   visualTitle2: string;
   recommended: TargetAudienceType[];
@@ -54,6 +56,7 @@ export async function createEbook(data: EbookData) {
       time,
       thumbnailUrl,
       fileUrl,
+      previewFileUrl,
       visualTitle,
       visualTitle2,
       recommended: targetAudienceTypes,
@@ -94,6 +97,7 @@ export async function createEbook(data: EbookData) {
         price: parseFloat(price) || 0,
         thumbnail: thumbnailUrl,
         bucketUrl: fileUrl,
+        previewBucketUrl: previewFileUrl?.trim() || null,
         subTitle,
         subDescription,
         visualTitle1: visualTitle,
@@ -136,6 +140,7 @@ export async function updateEbook(id: string, data: EbookData) {
       time,
       thumbnailUrl,
       fileUrl,
+      previewFileUrl,
       visualTitle,
       visualTitle2,
       recommended: targetAudienceTypes,
@@ -170,6 +175,7 @@ export async function updateEbook(id: string, data: EbookData) {
         price: parseFloat(price) || 0,
         thumbnail: thumbnailUrl,
         bucketUrl: fileUrl,
+        previewBucketUrl: previewFileUrl?.trim() || null,
         subTitle,
         subDescription,
         visualTitle1: visualTitle,
