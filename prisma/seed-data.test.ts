@@ -14,7 +14,9 @@ const imageKeys = [
   ...WORKSHOPS.map((workshop) => workshop.thumbnail.key),
   ...INSTRUCTORS.map((instructor) => instructor.profileImage.key)
 ];
-const documentKeys = EBOOKS.map((ebook) => ebook.file.key);
+const documentKeys = EBOOKS.flatMap((ebook) =>
+  ebook.preview ? [ebook.file.key, ebook.preview.key] : [ebook.file.key]
+);
 
 describe('seed files', () => {
   it('lists exactly the storage keys the seed content uses', () => {
