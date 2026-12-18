@@ -1,8 +1,10 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { X } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import type { PdfViewerMode } from './pdf-viewer';
 
 // react-pdf touches browser-only APIs, so it must stay out of the server render.
 const PdfViewer = dynamic(() => import('./pdf-viewer'), {
@@ -24,6 +26,10 @@ interface EbookPdfModalProps {
   onOpenChange: (open: boolean) => void;
   initialPage?: number;
   onPageChange?: (page: number, totalPages: number) => void;
+  mode?: PdfViewerMode;
+  /** Extra header button, such as Add to cart in the sample reader. */
+  headerAction?: ReactNode;
+  renderEndOfSample?: (restart: () => void) => ReactNode;
 }
 
 export default function EbookPdfModal({
@@ -32,8 +38,12 @@ export default function EbookPdfModal({
   isOpen,
   onOpenChange,
   initialPage = 1,
-  onPageChange
+  onPageChange,
+  mode = 'full',
+  headerAction,
+  renderEndOfSample
 }: EbookPdfModalProps) {
+  const isPreview = mode === 'preview';
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent
@@ -45,28 +55,39 @@ export default function EbookPdfModal({
       >
         <div className="flex min-w-0 items-center justify-between gap-3 border-b border-navy/10 bg-white px-4 py-3 sm:px-6 sm:py-3.5">
           <div className="flex min-w-0 items-center gap-2">
-            <span
-              className="hidden sm:inline-block h-2 w-2 rounded-full bg-teal"
-              aria-hidden
-            />
+            {isPreview ? (
+              <span className="shrink-0 rounded-full bg-teal/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-teal">
+                Sample
+              </span>
+            ) : (
+              <span
+                className="hidden sm:inline-block h-2 w-2 rounded-full bg-teal"
+                aria-hidden
+              />
+            )}
             <DialogTitle className="truncate font-[family-name:var(--font-heading)] text-base sm:text-lg font-bold text-navy tracking-tight">
               {title}
             </DialogTitle>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            aria-label="Close reader"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-navy transition-all hover:bg-navy/10 hover:text-navy active:scale-95 focus-visible:outline-teal"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {headerAction}
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              aria-label={isPreview ? 'Close sample' : 'Close reader'}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-navy transition-all hover:bg-navy/10 hover:text-navy active:scale-95 focus-visible:outline-teal"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="min-h-0 min-w-0 overflow-hidden bg-gray-soft">
           {isOpen && (
             <PdfViewer
               ebookId={ebookId}
+              mode={mode}
+              renderEndOfSample={renderEndOfSample}
               initialPage={initialPage}
               onPageChange={onPageChange}
             />

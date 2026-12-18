@@ -79,3 +79,32 @@ export function getEbookFileLocation(ebook: EbookFileRecord) {
     ebookBucket: ebookBucketName
   });
 }
+
+type EbookPreviewFileRecord = {
+  previewBucketUrl: string | null;
+};
+
+// The sample PDF is only ever read from previewBucketUrl. Unlike the full
+// file there is no fallback to ebookId: that would serve the whole e-book
+// to anyone who opens the sample.
+export function resolveEbookPreviewFileLocation(
+  ebook: EbookPreviewFileRecord,
+  { supabaseUrl, ebookBucket }: ResolveOptions
+): EbookFileLocation | null {
+  if (!ebookBucket || !supabaseUrl || !ebook.previewBucketUrl) return null;
+
+  const key = parseEbookBucketUrl(
+    ebook.previewBucketUrl,
+    supabaseUrl,
+    ebookBucket
+  );
+
+  return key ? { bucket: ebookBucket, key } : null;
+}
+
+export function getEbookPreviewFileLocation(ebook: EbookPreviewFileRecord) {
+  return resolveEbookPreviewFileLocation(ebook, {
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? '',
+    ebookBucket: ebookBucketName
+  });
+}

@@ -1,4 +1,5 @@
 'use client';
+import type { ReactNode } from 'react';
 import { Heart } from 'lucide-react';
 import { Button } from '../ui/button';
 import { ItemType } from '@prisma/client';
@@ -19,6 +20,12 @@ interface DetailHeroSectionProps {
   instructorLabel?: string;
   priceLabel?: string;
   itemType?: ItemType;
+  /** Optional full-width button under the cart row, e.g. "Read a sample". */
+  secondaryAction?: {
+    label: string;
+    icon?: ReactNode;
+    onClick: () => void;
+  };
 }
 
 export default function DetailHeroSection({
@@ -35,7 +42,8 @@ export default function DetailHeroSection({
   buttonText = 'Add to Cart',
   instructorLabel = 'Instructors',
   priceLabel = 'Price',
-  itemType
+  itemType,
+  secondaryAction
 }: DetailHeroSectionProps) {
   const isCourse = itemType === ItemType.COURSE;
   const handleLikeToggle = (e: React.MouseEvent) => {
@@ -146,6 +154,16 @@ export default function DetailHeroSection({
                   />
                 </button>
               </div>
+              {secondaryAction && (
+                <button
+                  type="button"
+                  onClick={secondaryAction.onClick}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-navy/15 bg-white py-4 px-4 font-heading text-base md:text-lg font-bold text-navy transition-all hover:border-teal/30 hover:bg-teal/5 hover:text-teal hover:scale-[1.02]"
+                >
+                  {secondaryAction.icon}
+                  {secondaryAction.label}
+                </button>
+              )}
             </div>
           </div>
         </div>
