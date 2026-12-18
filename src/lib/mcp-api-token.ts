@@ -22,6 +22,7 @@ export async function signMcpApiAccessToken(input: {
 }): Promise<string> {
   const settings = getMcpTokenSettings();
   const privateKey = await importPKCS8(settings.privateKeyPem, 'RS256');
+  const issuedAt = Math.floor(Date.now() / 1000);
 
   return new SignJWT({
     client_id: input.clientId,
@@ -31,8 +32,8 @@ export async function signMcpApiAccessToken(input: {
     .setIssuer(settings.issuer)
     .setSubject(input.subject)
     .setAudience(settings.audience)
-    .setIssuedAt()
-    .setExpirationTime(`${MCP_API_TOKEN_TTL_SECONDS}s`)
+    .setIssuedAt(issuedAt)
+    .setExpirationTime(issuedAt + MCP_API_TOKEN_TTL_SECONDS)
     .setJti(randomUUID())
     .sign(privateKey);
 }
