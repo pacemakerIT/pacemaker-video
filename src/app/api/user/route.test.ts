@@ -61,6 +61,8 @@ describe('GET /api/user', () => {
     vi.mocked(currentUser).mockResolvedValue({
       firstName: 'New',
       lastName: 'User',
+      hasImage: true,
+      imageUrl: 'https://img.clerk.com/photo',
       primaryEmailAddress: { emailAddress: 'new-user@example.com' },
       emailAddresses: [{ emailAddress: 'new-user@example.com' }],
       unsafeMetadata: {}
@@ -76,21 +78,25 @@ describe('GET /api/user', () => {
       create: expect.objectContaining({
         clerkId: 'clerk-user-id',
         email: 'new-user@example.com',
-        name: 'New User'
+        name: 'New User',
+        image: 'https://img.clerk.com/photo'
       }),
       update: {
         clerkId: 'clerk-user-id',
-        name: 'New User'
+        name: 'New User',
+        image: 'https://img.clerk.com/photo'
       }
     });
   });
 
-  it('uses custom email sign-up metadata when Clerk profile names are unavailable', async () => {
+  it('uses sign-up metadata names and ignores the generated Clerk avatar', async () => {
     vi.mocked(auth).mockResolvedValue({ userId: 'clerk-user-id' } as never);
     prismaMock.user.findUnique.mockResolvedValue(null);
     vi.mocked(currentUser).mockResolvedValue({
       firstName: null,
       lastName: null,
+      hasImage: false,
+      imageUrl: 'https://img.clerk.com/generated',
       primaryEmailAddress: { emailAddress: 'new-user@example.com' },
       emailAddresses: [{ emailAddress: 'new-user@example.com' }],
       unsafeMetadata: { firstName: 'Email', lastName: 'User' }
@@ -101,10 +107,11 @@ describe('GET /api/user', () => {
 
     expect(prismaMock.user.upsert).toHaveBeenCalledWith({
       where: { email: 'new-user@example.com' },
-      create: expect.objectContaining({ name: 'Email User' }),
+      create: expect.objectContaining({ name: 'Email User', image: null }),
       update: {
         clerkId: 'clerk-user-id',
-        name: 'Email User'
+        name: 'Email User',
+        image: null
       }
     });
   });

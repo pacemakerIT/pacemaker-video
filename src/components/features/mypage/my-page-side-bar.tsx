@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { getUserDisplayName, useUserContext } from '@/app/context/user-context';
+import ProfileImage from '@/components/common/profile-image';
 
 const menuItems = [
   { label: '마이페이지', href: '/mypage' },
@@ -39,21 +40,13 @@ export default function MyPageSidebar({
               settings
             </span>
           </Link>
-          <div className="mb-4 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-orange/10 p-1 shadow-sm">
-            {user?.image ? (
-              <Image
-                src={user.image}
-                alt={getUserDisplayName(user)}
-                width={104}
-                height={104}
-                className="h-full w-full rounded-full object-cover"
-              />
-            ) : (
-              <span className="font-headline text-4xl font-bold text-navy">
-                {getUserDisplayName(user).slice(0, 1).toUpperCase()}
-              </span>
-            )}
-          </div>
+          <ProfileImage
+            src={user?.image}
+            alt={`${getUserDisplayName(user)} profile`}
+            size={112}
+            className="mb-4 h-28 w-28"
+            photoClassName="border-4 border-orange/10 p-1 shadow-sm"
+          />
           <h2 className="mb-6 font-headline text-xl font-bold text-navy">
             {getUserDisplayName(user)}
           </h2>

@@ -109,11 +109,17 @@ vi.mock('../../common/detail-reviews-section', () => ({
   default: ({
     reviews = []
   }: {
-    reviews?: Array<{ id: string; profileName: string }>;
+    reviews?: Array<{
+      id: string;
+      profileName: string;
+      profileImage: string | null;
+    }>;
   }) => (
     <div data-testid="reviews-section">
       {reviews.map((r) => (
-        <span key={r.id}>{r.profileName}</span>
+        <span key={r.id} data-image={String(r.profileImage)}>
+          {r.profileName}
+        </span>
       ))}
     </div>
   )
@@ -289,6 +295,20 @@ describe('VideoDetailContainer', () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId('expandable-cards').className).toContain(
       'lg:w-full'
+    );
+  });
+
+  it('passes no photo for reviewers without one', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => makeCourseResponse(false)
+    } as Response);
+
+    render(<VideoDetailContainer id="course-1" />);
+
+    expect(await screen.findByText('Anonymous')).toHaveAttribute(
+      'data-image',
+      'null'
     );
   });
 

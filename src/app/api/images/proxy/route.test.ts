@@ -54,7 +54,10 @@ describe('GET /api/images/proxy', () => {
     expect(getSignedUrl).not.toHaveBeenCalled();
   });
 
-  it('keeps approved image CDN URLs working', async () => {
+  it.each([
+    'https://fast.wistia.net/images/example.png',
+    'https://img.clerk.com/photo'
+  ])('keeps approved image CDN URLs working: %s', async (url) => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response('image-data', {
         headers: { 'Content-Type': 'image/png' }
@@ -64,7 +67,7 @@ describe('GET /api/images/proxy', () => {
 
     const response = await GET(
       new Request(
-        'http://localhost/api/images/proxy?url=https%3A%2F%2Ffast.wistia.net%2Fimages%2Fexample.png'
+        `http://localhost/api/images/proxy?url=${encodeURIComponent(url)}`
       )
     );
 

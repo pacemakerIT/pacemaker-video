@@ -1,9 +1,9 @@
-import Image from 'next/image';
 import { Star } from 'lucide-react';
 import { resolveImageSrc, cn } from '@/lib/utils';
+import ProfileImage from './profile-image';
 
 interface ReviewCardProps {
-  profileImage: string;
+  profileImage: string | null;
   profileName: string;
   rating: number;
   reviewDate: string;
@@ -19,9 +19,6 @@ export default function ReviewCard({
   reviewContent,
   className
 }: ReviewCardProps) {
-  const profileImageSrc =
-    resolveImageSrc({ thumbnail: profileImage }) ?? '/icons/user.svg';
-
   return (
     <div
       className={cn(
@@ -32,12 +29,11 @@ export default function ReviewCard({
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3 md:gap-4 min-w-0">
           <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200 shrink-0">
-            <Image
-              src={profileImageSrc}
-              width={48}
-              height={48}
+            <ProfileImage
+              src={resolveImageSrc({ thumbnail: profileImage })}
               alt={profileName}
-              className="w-full h-full object-cover"
+              size={48}
+              className="w-full h-full"
             />
           </div>
           <span className="font-bold text-orange truncate">{profileName}</span>

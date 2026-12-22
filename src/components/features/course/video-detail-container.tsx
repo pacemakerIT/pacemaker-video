@@ -599,7 +599,7 @@ export default function VideoDetailContainer({
           reviews={
             data.course.reviews?.map((review) => ({
               id: review.id,
-              profileImage: review.user?.image || '/img/user1.png',
+              profileImage: review.user?.image ?? null,
               profileName: review.user?.name || 'Anonymous',
               rating: review.rating,
               reviewDate: (() => {

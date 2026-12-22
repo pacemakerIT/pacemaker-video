@@ -58,6 +58,10 @@ export async function POST(req: Request) {
       unsafe_metadata?.lastName ?? public_metadata?.lastName ?? '';
     const userId = uuidv4(); // Generate application UUID
 
+    // Clerk always sends image_url. Without an uploaded photo it points to a
+    // generated avatar, so store null and let the app show its default icon.
+    const image = evt.data.has_image ? evt.data.image_url : null;
+
     try {
       await prisma.user.upsert({
         where: { clerkId: clerkId }, // Use Clerk ID for where clause
@@ -65,11 +69,13 @@ export async function POST(req: Request) {
           id: userId, // Use application UUID for ID
           clerkId: clerkId, // Store Clerk ID
           email: email_addresses[0]?.email_address ?? '',
+          image,
           name: `${firstName} ${lastName}`.trim() || null
           //name: `${first_name ?? ''} ${last_name ?? ''}`.trim() || null
         },
         update: {
           email: email_addresses[0]?.email_address ?? '',
+          image,
           name: `${firstName} ${lastName}`.trim() || null
           //name: `${first_name ?? ''} ${last_name ?? ''}`.trim() || null
         }
