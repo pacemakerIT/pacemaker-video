@@ -28,7 +28,7 @@ export default function ReviewCard({
     >
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3 md:gap-4 min-w-0">
-          <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200 shrink-0">
+          <div className="w-12 h-12 shrink-0">
             <ProfileImage
               src={resolveImageSrc({ thumbnail: profileImage })}
               alt={profileName}
