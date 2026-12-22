@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Dialog } from '@headlessui/react';
-import CustomAuthWrapper from '@/components/auth/custom-auth-wrapper';
+import ClerkAuthForm from '@/components/auth/clerk-auth-form';
 
 export default function SignUpModalButton({
   className,
@@ -42,8 +42,7 @@ export default function SignUpModalButton({
         {/* 모달 */}
         <div className="fixed inset-0 flex items-center justify-center p-4">
           <Dialog.Panel className="w-full max-w-[480px] flex items-center justify-center">
-            {/* Wrapper에서 로그인/회원가입 전환 관리 */}
-            <CustomAuthWrapper
+            <ClerkAuthForm
               isPage={false}
               initialMode="signup" // 회원가입 모드로 시작
               closeModal={() => setIsOpen(false)}
