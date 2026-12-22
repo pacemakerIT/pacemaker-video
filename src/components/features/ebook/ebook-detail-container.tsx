@@ -220,7 +220,7 @@ export default function EbookDetailContainer({
   const reviews = [
     {
       id: 1,
-      profileImage: '/img/instructor-image.png',
+      profileImage: null,
       profileName: 'Jay',
       rating: 5,
       reviewDate: '2024.01.15',
@@ -229,7 +229,7 @@ export default function EbookDetailContainer({
     },
     {
       id: 2,
-      profileImage: '/img/instructor-image.png',
+      profileImage: null,
       profileName: 'Jay',
       rating: 5,
       reviewDate: '2024.01.12',
@@ -238,7 +238,7 @@ export default function EbookDetailContainer({
     },
     {
       id: 3,
-      profileImage: '/img/instructor-image.png',
+      profileImage: null,
       profileName: 'Jay',
       rating: 5,
       reviewDate: '2024.01.10',
@@ -247,7 +247,7 @@ export default function EbookDetailContainer({
     },
     {
       id: 4,
-      profileImage: '/img/instructor-image.png',
+      profileImage: null,
       profileName: 'Jay',
       rating: 5,
       reviewDate: '2024.01.08',
@@ -256,7 +256,7 @@ export default function EbookDetailContainer({
     },
     {
       id: 5,
-      profileImage: '/img/instructor-image.png',
+      profileImage: null,
       profileName: 'Jay',
       rating: 5,
       reviewDate: '2024.01.05',
