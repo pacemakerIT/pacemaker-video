@@ -43,7 +43,8 @@ const clerkLocalization: React.ComponentProps<
     },
     forgotPasswordAlternativeMethods: {
       title: 'Reset your password',
-      label__alternativeMethods: 'OR',
+      // Clerk's "OR" slot, styled as the intro line in clerk-appearance.ts.
+      label__alternativeMethods: "We'll send you a 6-digit code.",
       blockButton__resetPassword: 'Send a code to my email'
     },
     forgotPassword: {

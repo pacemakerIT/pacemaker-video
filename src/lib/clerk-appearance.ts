@@ -73,14 +73,44 @@ export const clerkAppearance: ClerkAppearance = {
       '&:has(.cl-footerAction) .cl-card': { paddingBottom: 0 },
       // With "Forgot password?" above the button, ours leaves 24px, not 40px.
       '&:has(.cl-formFieldAction) .cl-formButtonPrimary': { marginTop: '1px' },
-      // Reset-password method picker (the Google button keeps its usual look).
-      // Google is already a small fallback here, so no "OR" divider is needed.
-      '&.cl-signIn-forgotPasswordMethods .cl-dividerRow': {
+      // Resetting a password only needs the email code, so hide Google. The whole
+      // block goes, or its empty wrapper leaves a gap above "Back to log in".
+      '&.cl-signIn-forgotPasswordMethods .cl-alternativeMethods': {
         display: 'none'
       },
-      // With the footer line hidden, the card has to leave its own bottom space.
+      // That frees Clerk's "OR" line, the only other text slot on this screen.
+      // It holds our intro instead (see localization), 12px under the title.
+      '&.cl-signIn-forgotPasswordMethods .cl-dividerRow': {
+        order: -1,
+        marginTop: '-11px'
+      },
+      '&.cl-signIn-forgotPasswordMethods .cl-dividerText': {
+        margin: 0,
+        fontFamily: 'inherit',
+        fontWeight: 400,
+        fontSize: '16px',
+        lineHeight: '26px',
+        letterSpacing: 'normal',
+        textTransform: 'none',
+        textAlign: 'center',
+        color: BODY
+      },
+      // "Send a code to my email" is this screen's primary action, so it's orange.
+      // The label is long, so it runs at 14px instead of the usual 16px.
+      '&.cl-signIn-forgotPasswordMethods .cl-alternativeMethodsBlockButton': {
+        ...primaryButton,
+        marginTop: 0,
+        minHeight: '56px',
+        height: '56px',
+        border: 'none',
+        fontSize: '14px',
+        color: '#fff'
+      },
+      // With the footer line hidden, the card leaves the same bottom space as
+      // sign-in. 8px extra because Clerk pulls the footer up by that much.
       '&.cl-signIn-forgotPasswordMethods .cl-card': {
-        paddingBottom: '32px !important'
+        paddingBottom: '88.7px !important',
+        [MOBILE]: { paddingBottom: '56.7px !important' }
       },
       // Hide "Don't have any of these? Get help" on this screen only.
       '&.cl-signIn-forgotPasswordMethods .cl-footerAction__havingTrouble': {
@@ -99,7 +129,12 @@ export const clerkAppearance: ClerkAppearance = {
       gap: GAP,
       [MOBILE]: { padding: '81px 25px 48.7px' }
     },
-    main: { gap: GAP },
+    main: {
+      gap: GAP,
+      // The password and new-password steps put this line inside main, so the
+      // gap would add to the line's own 23px top space.
+      '& .cl-footerAction': { marginTop: `-${GAP}` }
+    },
     form: { gap: GAP, '& > div': { gap: GAP } },
     header: { gap: '12px' },
     headerTitle: {
@@ -114,6 +149,8 @@ export const clerkAppearance: ClerkAppearance = {
       fontSize: '16px',
       lineHeight: '26px',
       color: BODY,
+      // Clerk leaves 4px under the title; ours leaves 12px.
+      marginTop: '8px',
       '&:empty': { display: 'none' }
     },
     // The address sits 4px under the title by default; ours leaves 12px.
@@ -223,7 +260,12 @@ export const clerkAppearance: ClerkAppearance = {
       color: BODY,
       opacity: 1
     },
-    footerActionLink: { ...linkText, marginLeft: '4px' },
+    footerActionLink: {
+      ...linkText,
+      marginLeft: '4px',
+      // No text before the link: keep it centered.
+      '&:first-child': { marginLeft: 0 }
+    },
     backLink: { ...linkText, justifyContent: 'center', width: '100%' },
 
     // Errors: ours is plain small orange text, not a red box.
@@ -256,12 +298,14 @@ export const clerkAppearance: ClerkAppearance = {
       fontSize: '1rem',
       color: NAVY
     },
-    // "Send a code to my email" is a primary action, so it shares the orange look.
-    // The label is long, so it runs at 14px instead of the usual 16px.
+    // "Use another method" screen: same look as the Google button above it.
+    alternativeMethods: { gap: '12px' },
     alternativeMethodsBlockButton: {
-      ...primaryButton,
-      marginTop: 0,
-      fontSize: '14px'
+      ...blockButton,
+      fontFamily: HEADING,
+      fontWeight: 700,
+      fontSize: '14px',
+      color: NAVY
     },
     formButtonPrimary: primaryButton
   }
