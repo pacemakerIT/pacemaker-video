@@ -50,6 +50,9 @@ export async function GET() {
       );
     }
 
+    // Ignore Clerk's generated avatar when the user has not uploaded a photo.
+    const image = clerkUser.hasImage ? clerkUser.imageUrl : null;
+
     // Local seed accounts are intentionally stable by email. If the person
     // signs in through a different Clerk environment, reconnect that existing
     // application user instead of trying to insert a duplicate email.
@@ -60,11 +63,13 @@ export async function GET() {
           id: uuidv4(),
           clerkId: userId,
           email,
-          name: getClerkUserName(clerkUser)
+          name: getClerkUserName(clerkUser),
+          image
         },
         update: {
           clerkId: userId,
-          name: getClerkUserName(clerkUser)
+          name: getClerkUserName(clerkUser),
+          image
         }
       });
 

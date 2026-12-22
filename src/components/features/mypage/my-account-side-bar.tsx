@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { getUserDisplayName, useUserContext } from '@/app/context/user-context';
+import ProfileImage from '@/components/common/profile-image';
 import {
   Heart,
   History,
@@ -29,24 +29,22 @@ export default function MyPageSidebar() {
       <div className="relative flex flex-col items-center border border-gray-100 bg-white p-6 shadow-card lg:sticky lg:top-28">
         <button
           type="button"
-          className="absolute right-4 top-4 rounded-2xl p-2.5 text-[#475467] transition-colors hover:bg-[#FF4F02]/10 hover:text-[#FF4F02]"
+          className="absolute right-4 top-4 rounded-2xl p-2.5 text-body-text transition-colors hover:bg-orange/10 hover:text-orange"
           aria-label="Settings"
           onClick={() => router.push('/mypage/setting')}
         >
           <Settings className="h-5 w-5" />
         </button>
 
-        <div className="relative mb-4 h-28 w-28 rounded-full border-4 border-[#FF4F02]/10 p-1 shadow-sm">
-          <Image
-            src={user?.image || '/img/resume_lecture.jpeg'}
-            alt={`${getUserDisplayName(user)} profile`}
-            fill
-            className="rounded-full object-cover p-1"
-            sizes="112px"
-          />
-        </div>
+        <ProfileImage
+          src={user?.image}
+          alt={`${getUserDisplayName(user)} profile`}
+          size={112}
+          className="mb-4 h-28 w-28"
+          photoClassName="border-4 border-orange/10 p-1 shadow-sm"
+        />
 
-        <h2 className="mb-6 font-headline text-xl font-bold text-[#00263B]">
+        <h2 className="mb-6 font-headline text-xl font-bold text-navy">
           {getUserDisplayName(user)}
         </h2>
 
@@ -64,8 +62,8 @@ export default function MyPageSidebar() {
                 href={item.href}
                 className={`flex items-center gap-3 px-4 py-3.5 font-headline transition-colors ${
                   isActive
-                    ? 'border-l-4 border-[#FF4F02] bg-[#FF4F02]/10 font-bold text-[#FF4F02]'
-                    : 'font-medium text-[#475467] hover:bg-[#F2F4F7] hover:text-[#00263B]'
+                    ? 'border-l-4 border-orange bg-orange/10 font-bold text-orange'
+                    : 'font-medium text-body-text hover:bg-gray-soft hover:text-navy'
                 }`}
               >
                 <Icon className="h-5 w-5" />

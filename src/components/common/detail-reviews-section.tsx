@@ -6,7 +6,7 @@ import { Star } from 'lucide-react';
 
 interface Review {
   id: string | number;
-  profileImage: string;
+  profileImage: string | null;
   profileName: string;
   rating: number;
   reviewDate: string;
