@@ -123,6 +123,7 @@
   },
   "overrides": {
     "effect": "^3.21.0",
+    "mysql2": "^3.25.0",
     "node-polyfill-webpack-plugin": "^4.1.0",
     "postcss": "$postcss"
   },
