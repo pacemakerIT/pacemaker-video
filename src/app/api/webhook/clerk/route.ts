@@ -45,18 +45,24 @@ export async function POST(req: Request) {
   const eventType = evt.type;
 
   if (eventType === 'user.created' || eventType === 'user.updated') {
-    //const { id: clerkId, email_addresses, first_name, last_name } = evt.data; // Get Clerk ID
     const {
       id: clerkId,
       email_addresses,
+      first_name,
+      last_name,
       unsafe_metadata,
       public_metadata
     } = evt.data;
 
+    // Clerk's own sign-up form sends first_name/last_name.
+    // Metadata is kept as a fallback for users created by the old custom form.
     const firstName =
-      unsafe_metadata?.firstName ?? public_metadata?.firstName ?? '';
+      first_name ??
+      unsafe_metadata?.firstName ??
+      public_metadata?.firstName ??
+      '';
     const lastName =
-      unsafe_metadata?.lastName ?? public_metadata?.lastName ?? '';
+      last_name ?? unsafe_metadata?.lastName ?? public_metadata?.lastName ?? '';
     const userId = uuidv4(); // Generate application UUID
 
     try {
