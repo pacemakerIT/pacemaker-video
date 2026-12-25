@@ -13,6 +13,8 @@ vi.mock('@/lib/admin-auth', () => ({
 vi.mock('@/lib/mcp-api-token', () => ({
   MCP_MAIN_VISUAL_READ_SCOPE: 'mcp:main-visual:read',
   MCP_MAIN_VISUAL_WRITE_SCOPE: 'mcp:main-visual:write',
+  MCP_INSTRUCTOR_READ_SCOPE: 'mcp:instructor:read',
+  MCP_WORKSHOP_READ_SCOPE: 'mcp:workshop:read',
   signMcpApiAccessToken: mocks.signMcpApiAccessToken
 }));
 
@@ -112,6 +114,126 @@ describe('POST /api/mcp/token', () => {
       clientId: 'approved-client',
       scopes: ['mcp:main-visual:read', 'mcp:main-visual:write']
     });
+  });
+
+  it('passes the granted instructor and workshop read scopes into the API token', async () => {
+    mocks.auth.mockResolvedValue({
+      isAuthenticated: true,
+      tokenType: 'oauth_token',
+      userId: 'user_admin',
+      clientId: 'approved-client',
+      scopes: [
+        'openid',
+        'mcp:workshop:read',
+        'mcp:main-visual:read',
+        'mcp:instructor:read',
+        'mcp:instructor:write'
+      ]
+    });
+
+    const response = await POST();
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).scope).toBe(
+      'mcp:main-visual:read mcp:instructor:read mcp:workshop:read'
+    );
+    expect(mocks.signMcpApiAccessToken).toHaveBeenCalledWith({
+      subject: 'user_admin',
+      clientId: 'approved-client',
+      scopes: [
+        'mcp:main-visual:read',
+        'mcp:instructor:read',
+        'mcp:workshop:read'
+      ]
+    });
+  });
+
+  it('does not add instructor or workshop scopes the admin did not grant', async () => {
+    const response = await POST();
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).scope).toBe('mcp:main-visual:read');
+  });
+
+  it('issues each scope once even when Clerk lists it twice', async () => {
+    mocks.auth.mockResolvedValue({
+      isAuthenticated: true,
+      tokenType: 'oauth_token',
+      userId: 'user_admin',
+      clientId: 'approved-client',
+      scopes: [
+        'mcp:main-visual:read',
+        'mcp:instructor:read',
+        'mcp:instructor:read',
+        'mcp:workshop:read',
+        'mcp:workshop:read'
+      ]
+    });
+
+    const response = await POST();
+
+    expect((await response.json()).scope).toBe(
+      'mcp:main-visual:read mcp:instructor:read mcp:workshop:read'
+    );
+  });
+
+  it('ignores look-alike scopes that are not exactly the MCP scopes', async () => {
+    mocks.auth.mockResolvedValue({
+      isAuthenticated: true,
+      tokenType: 'oauth_token',
+      userId: 'user_admin',
+      clientId: 'approved-client',
+      scopes: [
+        'mcp:main-visual:read',
+        'mcp:instructor',
+        'mcp:instructor:write',
+        'MCP:WORKSHOP:READ',
+        'mcp:workshop:read:extra'
+      ]
+    });
+
+    const response = await POST();
+
+    expect((await response.json()).scope).toBe('mcp:main-visual:read');
+  });
+
+  it('does not issue a token for instructor or workshop scopes alone', async () => {
+    mocks.auth.mockResolvedValue({
+      isAuthenticated: true,
+      tokenType: 'oauth_token',
+      userId: 'user_admin',
+      clientId: 'approved-client',
+      scopes: ['openid', 'mcp:instructor:read', 'mcp:workshop:read']
+    });
+
+    const response = await POST();
+
+    expect(response.status).toBe(403);
+    expect(mocks.signMcpApiAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('does not grant the new scopes to a non-admin', async () => {
+    mocks.auth.mockResolvedValue({
+      isAuthenticated: true,
+      tokenType: 'oauth_token',
+      userId: 'user_member',
+      clientId: 'approved-client',
+      scopes: [
+        'mcp:main-visual:read',
+        'mcp:instructor:read',
+        'mcp:workshop:read'
+      ]
+    });
+    mocks.getAdminAccessForClerkUserId.mockResolvedValue({
+      ok: false,
+      status: 403,
+      error: 'Forbidden.'
+    });
+
+    const response = await POST();
+
+    expect(response.status).toBe(403);
+    expect(mocks.signMcpApiAccessToken).not.toHaveBeenCalled();
   });
 
   it('rejects a token without the MainVisual read scope', async () => {
