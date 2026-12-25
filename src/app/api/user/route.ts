@@ -1,6 +1,6 @@
 import prisma from '@/lib/prisma';
 import { NextResponse } from 'next/server';
-import { auth, currentUser } from '@clerk/nextjs/server';
+import { auth, clerkClient, currentUser } from '@clerk/nextjs/server';
 import { v4 as uuidv4 } from 'uuid';
 import { Prisma } from '@prisma/client';
 
@@ -15,6 +15,29 @@ function getClerkUserName(clerkUser: Awaited<ReturnType<typeof currentUser>>) {
   const lastName = clerkUser.lastName || metadata.lastName || '';
 
   return `${firstName} ${lastName}`.trim() || null;
+}
+
+async function clerkAccountExists(clerkId: string) {
+  const client = await clerkClient();
+
+  try {
+    await client.users.getUser(clerkId);
+    return true;
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return false;
+    // Any other failure leaves it unknown, so do not relink
+    throw error;
+  }
+}
+
+function accountLinkConflict() {
+  return NextResponse.json(
+    {
+      error: 'An account already exists for this email address.',
+      code: 'ACCOUNT_LINK_CONFLICT'
+    },
+    { status: 409 }
+  );
 }
 
 export async function GET() {
@@ -50,35 +73,39 @@ export async function GET() {
       );
     }
 
-    // Local seed accounts are intentionally stable by email. If the person
-    // signs in through a different Clerk environment, reconnect that existing
-    // application user instead of trying to insert a duplicate email.
+    const emailOwner = await prisma.user.findUnique({ where: { email } });
+
+    // A stored email can be stale: its owner may have changed it in Clerk. Hand
+    // the record to another Clerk account only when the one it belongs to no
+    // longer exists here (deleted, or created in a different Clerk environment,
+    // as local seed accounts are).
+    if (emailOwner && (await clerkAccountExists(emailOwner.clerkId))) {
+      return accountLinkConflict();
+    }
+
     try {
-      const user = await prisma.user.upsert({
-        where: { email },
-        create: {
-          id: uuidv4(),
-          clerkId: userId,
-          email,
-          name: getClerkUserName(clerkUser)
-        },
-        update: {
-          clerkId: userId,
-          name: getClerkUserName(clerkUser)
-        }
-      });
+      const name = getClerkUserName(clerkUser);
+      const user = emailOwner
+        ? await prisma.user.update({
+            where: { email, clerkId: emailOwner.clerkId },
+            data: { clerkId: userId, name }
+          })
+        : await prisma.user.create({
+            data: { id: uuidv4(), clerkId: userId, email, name }
+          });
 
       return NextResponse.json(user, { status: 200 });
     } catch (error) {
+      // P2002: the record was created meanwhile. P2025: it was relinked.
       if (
         !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-        error.code !== 'P2002'
+        (error.code !== 'P2002' && error.code !== 'P2025')
       ) {
         throw error;
       }
 
-      // Another request may have created this Clerk user between the initial
-      // lookup and the upsert. Return it when that race has completed.
+      // Another request may have handled this Clerk user between the initial
+      // lookup and the write. Return it when that race has completed.
       const concurrentUser = await prisma.user.findUnique({
         where: { clerkId: userId }
       });
@@ -87,15 +114,7 @@ export async function GET() {
         return NextResponse.json(concurrentUser, { status: 200 });
       }
 
-      // A remaining uniqueness conflict means this email belongs to another
-      // Clerk account. Do not silently relink that account.
-      return NextResponse.json(
-        {
-          error: 'An account already exists for this email address.',
-          code: 'ACCOUNT_LINK_CONFLICT'
-        },
-        { status: 409 }
-      );
+      return accountLinkConflict();
     }
   } catch {
     return NextResponse.json(

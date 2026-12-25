@@ -3,13 +3,14 @@ import { Prisma } from '@prisma/client';
 
 vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(),
-  currentUser: vi.fn()
+  currentUser: vi.fn(),
+  clerkClient: vi.fn()
 }));
 
 const prismaMock = {
   user: {
     findUnique: vi.fn(),
-    upsert: vi.fn(),
+    create: vi.fn(),
     update: vi.fn()
   }
 };
@@ -18,14 +19,19 @@ vi.mock('@/lib/prisma', () => ({
   default: prismaMock
 }));
 
-const { auth, currentUser } = await import('@clerk/nextjs/server');
+const { auth, clerkClient, currentUser } = await import('@clerk/nextjs/server');
 const { GET } = await import('./route');
+
+const getClerkUser = vi.fn();
 
 describe('GET /api/user', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(auth).mockResolvedValue({ userId: null } as never);
     vi.mocked(currentUser).mockResolvedValue(null as never);
+    vi.mocked(clerkClient).mockResolvedValue({
+      users: { getUser: getClerkUser }
+    } as never);
   });
 
   it('rejects unauthenticated requests', async () => {
@@ -46,7 +52,7 @@ describe('GET /api/user', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(existingUser);
     expect(currentUser).not.toHaveBeenCalled();
-    expect(prismaMock.user.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
   });
 
   it('provisions an application user when the Clerk webhook has not arrived yet', async () => {
@@ -65,23 +71,18 @@ describe('GET /api/user', () => {
       emailAddresses: [{ emailAddress: 'new-user@example.com' }],
       unsafeMetadata: {}
     } as never);
-    prismaMock.user.upsert.mockResolvedValue(provisionedUser);
+    prismaMock.user.create.mockResolvedValue(provisionedUser);
 
     const response = await GET();
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(provisionedUser);
-    expect(prismaMock.user.upsert).toHaveBeenCalledWith({
-      where: { email: 'new-user@example.com' },
-      create: expect.objectContaining({
+    expect(prismaMock.user.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
         clerkId: 'clerk-user-id',
         email: 'new-user@example.com',
         name: 'New User'
-      }),
-      update: {
-        clerkId: 'clerk-user-id',
-        name: 'New User'
-      }
+      })
     });
   });
 
@@ -95,17 +96,12 @@ describe('GET /api/user', () => {
       emailAddresses: [{ emailAddress: 'new-user@example.com' }],
       unsafeMetadata: { firstName: 'Email', lastName: 'User' }
     } as never);
-    prismaMock.user.upsert.mockResolvedValue({ id: 'user-id' });
+    prismaMock.user.create.mockResolvedValue({ id: 'user-id' });
 
     await GET();
 
-    expect(prismaMock.user.upsert).toHaveBeenCalledWith({
-      where: { email: 'new-user@example.com' },
-      create: expect.objectContaining({ name: 'Email User' }),
-      update: {
-        clerkId: 'clerk-user-id',
-        name: 'Email User'
-      }
+    expect(prismaMock.user.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ name: 'Email User' })
     });
   });
 
@@ -119,7 +115,7 @@ describe('GET /api/user', () => {
     expect(await response.json()).toEqual({
       error: 'Unable to provision the authenticated user.'
     });
-    expect(prismaMock.user.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
   });
 
   it('returns the same Clerk user created by a concurrent request', async () => {
@@ -130,9 +126,10 @@ describe('GET /api/user', () => {
       unsafeMetadata: {}
     } as never);
     prismaMock.user.findUnique
-      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null) // by Clerk ID
+      .mockResolvedValueOnce(null) // by email
       .mockResolvedValueOnce(user);
-    prismaMock.user.upsert.mockRejectedValue(
+    prismaMock.user.create.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
         code: 'P2002',
         clientVersion: 'test',
@@ -149,20 +146,20 @@ describe('GET /api/user', () => {
     });
   });
 
-  it('reports an email conflict without relinking another account', async () => {
-    vi.mocked(auth).mockResolvedValue({ userId: 'clerk-user-id' } as never);
+  function signInAsNewAccountWithStoredEmail() {
+    vi.mocked(auth).mockResolvedValue({ userId: 'new-clerk-id' } as never);
     vi.mocked(currentUser).mockResolvedValue({
       primaryEmailAddress: { emailAddress: 'existing@example.com' },
       unsafeMetadata: {}
     } as never);
-    prismaMock.user.findUnique.mockResolvedValue(null);
-    prismaMock.user.upsert.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-        code: 'P2002',
-        clientVersion: 'test',
-        meta: { target: ['email'] }
-      })
+    prismaMock.user.findUnique.mockImplementation(async ({ where }) =>
+      where.email ? { id: 'user-id', clerkId: 'old-clerk-id' } : null
     );
+  }
+
+  it('does not relink a record whose Clerk account still exists', async () => {
+    signInAsNewAccountWithStoredEmail();
+    getClerkUser.mockResolvedValue({ id: 'old-clerk-id' });
 
     const response = await GET();
 
@@ -170,10 +167,33 @@ describe('GET /api/user', () => {
     expect(await response.json()).toMatchObject({
       code: 'ACCOUNT_LINK_CONFLICT'
     });
+    expect(getClerkUser).toHaveBeenCalledWith('old-clerk-id');
     expect(prismaMock.user.update).not.toHaveBeenCalled();
-    expect(prismaMock.user.findUnique).toHaveBeenLastCalledWith({
-      where: { clerkId: 'clerk-user-id' }
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
+  });
+
+  it('relinks a record whose Clerk account no longer exists', async () => {
+    signInAsNewAccountWithStoredEmail();
+    getClerkUser.mockRejectedValue({ status: 404 });
+    prismaMock.user.update.mockResolvedValue({ id: 'user-id' });
+
+    const response = await GET();
+
+    expect(response.status).toBe(200);
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { email: 'existing@example.com', clerkId: 'old-clerk-id' },
+      data: { clerkId: 'new-clerk-id', name: null }
     });
+  });
+
+  it('does not relink when Clerk cannot confirm the account is gone', async () => {
+    signInAsNewAccountWithStoredEmail();
+    getClerkUser.mockRejectedValue({ status: 500 });
+
+    const response = await GET();
+
+    expect(response.status).toBe(500);
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
 
   it('does not expose database errors in the response', async () => {
