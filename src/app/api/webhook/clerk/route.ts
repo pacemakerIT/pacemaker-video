@@ -18,9 +18,8 @@ export async function POST(req: Request) {
     );
   }
 
-  // Get the body
-  const payload = await req.json();
-  const body = JSON.stringify(payload);
+  // The signature covers the raw bytes, so verify the body exactly as received
+  const body = await req.text();
 
   // Create a new Svix instance with your webhook secret
   const wh = new Webhook(process.env.CLERK_WEBHOOK_SECRET || '');
@@ -29,11 +28,13 @@ export async function POST(req: Request) {
 
   // Verify the payload with the headers
   try {
-    evt = wh.verify(body, {
+    // verify() only checks the signature; it does not return the payload
+    wh.verify(body, {
       'svix-id': svix_id,
       'svix-timestamp': svix_timestamp,
       'svix-signature': svix_signature
-    }) as WebhookEvent;
+    });
+    evt = JSON.parse(body) as WebhookEvent;
   } catch (err: Error | unknown) {
     // console.error('Error verifying webhook:', err);
     const errorMessage =
