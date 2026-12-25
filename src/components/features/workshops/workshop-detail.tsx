@@ -20,6 +20,7 @@ import { useCartContext } from '@/app/context/cart-context';
 import { useUserContext } from '@/app/context/user-context';
 import { resolveImageSrc } from '@/lib/utils';
 import { formatPrice } from '@/lib/money';
+import { WORKSHOP_CAPACITY } from '@/lib/workshop-capacity';
 
 type Instructor = {
   id: string;
@@ -150,8 +151,6 @@ function statusLabel(status: string) {
   return 'Completed Workshop';
 }
 
-const WORKSHOP_CAPACITY = 15;
-
 function registrationDeadlineLabel(startDate: string) {
   const millisecondsPerDay = 24 * 60 * 60 * 1000;
   const daysLeft = Math.ceil(
@@ -181,11 +180,19 @@ export default function WorkshopDetail({
   const inCart = cart.some(
     (item) => item.itemId === workshop.id && item.itemType === ItemType.WORKSHOP
   );
-  const registrationOpen = isOpen(workshop.status);
+  const spotsLeft = Math.max(WORKSHOP_CAPACITY - workshop.registrationCount, 0);
+  const soldOut = spotsLeft === 0;
+  const registrationOpen = isOpen(workshop.status) && !soldOut;
+  const registrationLabel = soldOut
+    ? 'Sold out'
+    : !registrationOpen
+      ? 'Registration closed'
+      : inCart
+        ? 'In cart'
+        : 'Register now';
   const deadlineLabel = registrationOpen
     ? registrationDeadlineLabel(workshop.startDate)
     : null;
-  const spotsLeft = Math.max(WORKSHOP_CAPACITY - workshop.registrationCount, 0);
   const [ctaTitle, ...ctaSubtitleParts] = workshop.title.split(':');
   const ctaSubtitle = ctaSubtitleParts.join(':').trim();
   const onlineWorkshop = isOnlineWorkshop(workshop.locationOrUrl);
@@ -287,7 +294,7 @@ export default function WorkshopDetail({
             <div className="flex gap-3 pt-4">
               <RegisterButton
                 disabled={!registrationOpen}
-                inCart={inCart}
+                label={registrationLabel}
                 onClick={register}
               />
               <button
@@ -449,11 +456,7 @@ export default function WorkshopDetail({
                     onClick={register}
                     className="inline-flex items-center justify-center rounded-2xl bg-[#FF4F02] px-12 py-5 font-headline text-xl font-extrabold text-white shadow-[0_10px_25px_-5px_rgba(255,79,2,0.3)] transition-transform hover:scale-[1.02] hover:bg-[#E04400] disabled:cursor-not-allowed disabled:bg-gray-400"
                   >
-                    {inCart
-                      ? 'In cart'
-                      : registrationOpen
-                        ? 'Register now'
-                        : 'Registration closed'}
+                    {registrationLabel}
                   </button>
                 </div>
 
@@ -487,7 +490,7 @@ export default function WorkshopDetail({
           onClick={register}
           className="flex shrink-0 items-center gap-2 rounded-2xl bg-[#FF4F02] px-6 py-3 font-bold text-white disabled:bg-gray-400"
         >
-          {inCart ? 'In cart' : 'Register'}
+          {registrationOpen && !inCart ? 'Register' : registrationLabel}
         </button>
       </div>
     </div>
@@ -688,12 +691,12 @@ function SectionHeading({
 
 function RegisterButton({
   disabled,
-  inCart,
+  label,
   onClick,
   large = false
 }: {
   disabled: boolean;
-  inCart: boolean;
+  label: string;
   onClick: () => void;
   large?: boolean;
 }) {
@@ -703,7 +706,7 @@ function RegisterButton({
       onClick={onClick}
       className={`inline-flex items-center justify-center gap-2 rounded-2xl bg-[#FF4F02] font-headline font-bold text-white shadow-lg transition hover:bg-[#E04400] disabled:cursor-not-allowed disabled:bg-gray-400 ${large ? 'px-12 py-5 text-xl' : 'min-h-12 flex-1 px-4 py-3'}`}
     >
-      {inCart ? 'In cart' : disabled ? 'Registration closed' : 'Register now'}
+      {label}
       <ArrowRight className="h-5 w-5" />
     </button>
   );

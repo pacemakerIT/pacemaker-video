@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { releaseWorkshopCheckout } from '@/lib/workshop-checkout-reservations';
 import type Stripe from 'stripe';
 import { fulfillCheckoutSession } from '@/lib/stripe-fulfillment';
 import { refundOrderForCharge } from '@/lib/stripe-refunds';
@@ -67,7 +68,19 @@ export async function POST(req: Request) {
   }
 
   try {
-    if (event.type === 'checkout.session.completed') {
+    if (
+      event.type === 'checkout.session.expired' ||
+      event.type === 'checkout.session.async_payment_failed'
+    ) {
+      const session = event.data.object as Stripe.Checkout.Session;
+      await releaseWorkshopCheckout(session.id);
+      return NextResponse.json({ received: true });
+    }
+
+    if (
+      event.type === 'checkout.session.completed' ||
+      event.type === 'checkout.session.async_payment_succeeded'
+    ) {
       const session = event.data.object as Stripe.Checkout.Session;
       const fulfillment = await fulfillCheckoutSession(stripe, session);
 
