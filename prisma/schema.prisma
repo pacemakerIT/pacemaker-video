@@ -158,6 +158,7 @@ model Ebook {
   uploadDate          DateTime             @default(now())
   price               Float?
   bucketUrl           String
+  previewBucketUrl    String?
   category            EbookCategory?
   isMain              Boolean              @default(false)
   isPublic            Boolean              @default(false)
