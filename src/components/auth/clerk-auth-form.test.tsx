@@ -26,6 +26,7 @@ vi.mock('@clerk/nextjs', () => ({
 beforeEach(() => {
   auth.isSignedIn = false;
   push.mockClear();
+  window.history.replaceState(null, '', '/workshops?page=2');
 });
 afterEach(cleanup);
 
@@ -63,6 +64,37 @@ describe('ClerkAuthForm', () => {
     auth.isSignedIn = true;
     rerender(<ClerkAuthForm isPage={false} closeModal={closeModal} />);
     expect(closeModal).toHaveBeenCalled();
+  });
+
+  it("forgets Clerk's step when the modal closes, however it closes", () => {
+    const { unmount } = render(
+      <ClerkAuthForm isPage={false} closeModal={vi.fn()} />
+    );
+    window.history.replaceState(null, '', '/workshops?page=2#/factor-one');
+    unmount();
+    expect(window.location.hash).toBe('');
+    expect(window.location.pathname + window.location.search).toBe(
+      '/workshops?page=2'
+    );
+  });
+
+  it("forgets Clerk's step when switching between sign-in and sign-up", () => {
+    render(<ClerkAuthForm isPage={false} closeModal={vi.fn()} />);
+    window.history.replaceState(null, '', '/workshops#/factor-one');
+    fireEvent.click(screen.getByText('Sign up'));
+    expect(window.location.hash).toBe('');
+  });
+
+  it("keeps the page's own anchors and the full page's step", () => {
+    const modal = render(<ClerkAuthForm isPage={false} closeModal={vi.fn()} />);
+    window.history.replaceState(null, '', '/workshops#schedule');
+    modal.unmount();
+    expect(window.location.hash).toBe('#schedule');
+
+    const page = render(<ClerkAuthForm isPage />);
+    window.history.replaceState(null, '', '/sign-in#/factor-one');
+    page.unmount();
+    expect(window.location.hash).toBe('#/factor-one');
   });
 
   it('returns home when the full page is closed', () => {

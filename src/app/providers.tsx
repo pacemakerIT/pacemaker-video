@@ -9,6 +9,7 @@ import { CartProvider } from '@/app/context/cart-context';
 import { Header } from '@/components/common/header';
 import { Footer } from '@/components/common/footer';
 import { Toaster } from '@/components/ui/sonner';
+import SsoCallbackHandler from '@/components/auth/sso-callback-handler';
 
 // Clerk's own screens (<SignIn />, <SignUp />) read their copy from here.
 // Set once on the provider: components don't take a localization prop.
@@ -81,6 +82,7 @@ export default function Providers({
       publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
       localization={clerkLocalization}
     >
+      <SsoCallbackHandler />
       <UserProvider>
         <PurchaseProvider>
           <CartProvider>

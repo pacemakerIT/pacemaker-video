@@ -48,7 +48,8 @@ const primaryButton = {
 } as const;
 
 export const clerkAppearance: ClerkAppearance = {
-  options: { socialButtonsVariant: 'blockButton' },
+  // Clerk hides optional fields by default, so First / Last name need this.
+  options: { socialButtonsVariant: 'blockButton', showOptionalFields: true },
   variables: {
     colorPrimary: ORANGE,
     colorForeground: NAVY,

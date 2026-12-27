@@ -10,6 +10,14 @@ import { clerkAppearance } from '@/lib/clerk-appearance';
 const SIGN_IN_URL = '/sign-in';
 const SIGN_UP_URL = '/sign-up';
 
+// Clerk keeps its current step in the URL hash (#/factor-one). Drop it, or the
+// next form starts mid-flow and can leave for Clerk's hosted pages.
+function clearClerkStep() {
+  if (!window.location.hash.startsWith('#/')) return;
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, '', pathname + search);
+}
+
 type Props = {
   isPage?: boolean;
   closeModal?: () => void;
@@ -27,6 +35,12 @@ export default function ClerkAuthForm({
   const router = useRouter();
   const { isSignedIn } = useAuth();
   const [mode, setMode] = useState(initialMode);
+
+  // Covers every way a modal closes: the X button, Escape and the backdrop.
+  useEffect(() => {
+    if (isPage) return;
+    return clearClerkStep;
+  }, [isPage]);
 
   // Clerk redirects after sign-in, but a modal already on that page stays open.
   useEffect(() => {
@@ -53,6 +67,7 @@ export default function ClerkAuthForm({
 
     event.preventDefault();
     event.stopPropagation();
+    clearClerkStep();
     setMode(pathname === SIGN_UP_URL ? 'signup' : 'signin');
   };
 
