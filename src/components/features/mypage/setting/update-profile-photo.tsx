@@ -26,6 +26,9 @@ export default function UpdateProfilePhoto() {
     setSaving(true);
     try {
       await user.setProfileImage({ file });
+      // Reviews and the admin user list read the photo from our database.
+      const res = await fetch('/api/user/photo', { method: 'POST' });
+      if (!res.ok) throw new Error('Failed to save profile photo.');
       toast.success('Your profile photo has been updated.');
     } catch (err) {
       setError(accountErrorMessage(err, 'Failed to update profile photo.'));

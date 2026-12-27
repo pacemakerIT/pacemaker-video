@@ -102,6 +102,15 @@ describe('Account password settings', () => {
 });
 
 describe('Profile photo settings', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    fetchMock.mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('uploads the selected image to the signed-in Clerk account', async () => {
     render(<UpdateProfilePhoto />);
     const file = new File(['image'], 'profile.png', { type: 'image/png' });
@@ -110,6 +119,23 @@ describe('Profile photo settings', () => {
     });
     await waitFor(() => expect(mocks.success).toHaveBeenCalled());
     expect(mocks.user.setProfileImage).toHaveBeenCalledWith({ file });
+    expect(fetchMock).toHaveBeenCalledWith('/api/user/photo', {
+      method: 'POST'
+    });
+  });
+
+  it('reports a failure when the photo cannot be saved', async () => {
+    fetchMock.mockResolvedValue({ ok: false });
+    render(<UpdateProfilePhoto />);
+    fireEvent.change(screen.getByLabelText('Profile photo'), {
+      target: {
+        files: [new File(['image'], 'profile.png', { type: 'image/png' })]
+      }
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Failed to save profile photo.'
+    );
+    expect(mocks.success).not.toHaveBeenCalled();
   });
 
   it('shows upload failures rather than reporting success', async () => {
@@ -125,6 +151,7 @@ describe('Profile photo settings', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Image is too large.'
     );
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(mocks.success).not.toHaveBeenCalled();
   });
 });

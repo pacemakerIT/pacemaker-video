@@ -1,96 +1,97 @@
+// @vitest-environment node
+import { Webhook } from 'svix';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { upsert, verify } = vi.hoisted(() => ({
+const { upsert, requestHeaders } = vi.hoisted(() => ({
   upsert: vi.fn(),
-  verify: vi.fn()
+  requestHeaders: { current: new Headers() }
 }));
 
 vi.mock('next/headers', () => ({
-  headers: vi.fn(
-    async () =>
-      new Headers({
-        'svix-id': 'id',
-        'svix-timestamp': 'timestamp',
-        'svix-signature': 'signature'
-      })
-  )
-}));
-vi.mock('svix', () => ({
-  Webhook: class {
-    verify = verify;
-  }
+  headers: async () => requestHeaders.current
 }));
 vi.mock('@/lib/db', () => ({ default: { user: { upsert } } }));
 
 import { POST } from './route';
 
-function sendEvent(type: string, image: object) {
-  verify.mockReturnValue({
-    type,
-    data: {
-      id: 'clerk-user-id',
-      email_addresses: [{ email_address: 'user@example.com' }],
-      unsafe_metadata: {},
-      public_metadata: {},
-      ...image
-    }
+const secret = `whsec_${Buffer.from('test-webhook-secret').toString('base64')}`;
+
+// Not the output of JSON.stringify, so re-serializing it would break the signature
+const body = `{
+  "type": "user.created",
+  "data": {
+    "id": "user_123",
+    "email_addresses": [{ "email_address": "member@example.com" }],
+    "unsafe_metadata": { "firstName": "Test", "lastName": "Member" },
+    "public_metadata": {}
+  }
+}`;
+
+function signedRequest(sentBody: string, signedBody = body) {
+  const id = 'msg_123';
+  const timestamp = new Date();
+  requestHeaders.current = new Headers({
+    'svix-id': id,
+    'svix-timestamp': String(Math.floor(timestamp.getTime() / 1000)),
+    'svix-signature': new Webhook(secret).sign(id, timestamp, signedBody)
   });
-  return POST(
-    new Request('http://localhost/api/webhook/clerk', {
-      method: 'POST',
-      body: '{}'
-    })
-  );
+  return new Request('http://localhost/api/webhook/clerk', {
+    method: 'POST',
+    body: sentBody
+  });
 }
 
 describe('POST /api/webhook/clerk', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    upsert.mockResolvedValue({});
+    upsert.mockReset();
+    vi.stubEnv('CLERK_WEBHOOK_SECRET', secret);
   });
 
-  it.each(['user.created', 'user.updated'])(
-    'stores the uploaded photo on %s',
-    async (type) => {
-      const image = 'https://img.clerk.com/photo';
-      const response = await sendEvent(type, {
-        has_image: true,
-        image_url: image
-      });
+  it('saves the user from a correctly signed event', async () => {
+    const response = await POST(signedRequest(body));
 
-      expect(response.status).toBe(200);
-      expect(upsert).toHaveBeenCalledWith({
-        where: { clerkId: 'clerk-user-id' },
-        create: expect.objectContaining({ image }),
-        update: expect.objectContaining({ image })
-      });
-    }
-  );
-
-  it('clears the photo when only the generated Clerk avatar remains', async () => {
-    await sendEvent('user.updated', {
-      has_image: false,
-      image_url: 'https://img.clerk.com/generated'
-    });
-
+    expect(response.status).toBe(200);
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        create: expect.objectContaining({ image: null }),
-        update: expect.objectContaining({ image: null })
+        where: { clerkId: 'user_123' },
+        update: {
+          email: 'member@example.com',
+          image: null,
+          name: 'Test Member'
+        }
       })
     );
   });
 
-  it('does not write users when the signature is invalid', async () => {
-    verify.mockImplementationOnce(() => {
-      throw new Error('Invalid signature');
+  it.each([
+    ['user.created', true, 'https://img.clerk.com/photo'],
+    ['user.updated', true, 'https://img.clerk.com/photo'],
+    ['user.updated', false, null]
+  ])('stores the photo on %s (uploaded: %s)', async (type, hasImage, image) => {
+    const event = JSON.parse(body);
+    const photoBody = JSON.stringify({
+      type,
+      data: {
+        ...event.data,
+        has_image: hasImage,
+        image_url: 'https://img.clerk.com/photo'
+      }
     });
 
-    const response = await POST(
-      new Request('http://localhost/api/webhook/clerk', {
-        method: 'POST',
-        body: '{}'
+    const response = await POST(signedRequest(photoBody, photoBody));
+
+    expect(response.status).toBe(200);
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ image }),
+        update: expect.objectContaining({ image })
       })
+    );
+  });
+
+  it('rejects a body that does not match the signature', async () => {
+    const response = await POST(
+      signedRequest(body.replace('member@', 'attacker@'))
     );
 
     expect(response.status).toBe(400);
