@@ -85,13 +85,15 @@ export async function GET() {
 
     try {
       const name = getClerkUserName(clerkUser);
+      // Ignore Clerk's generated avatar when the user has not uploaded a photo.
+      const image = clerkUser.hasImage ? clerkUser.imageUrl : null;
       const user = emailOwner
         ? await prisma.user.update({
             where: { email, clerkId: emailOwner.clerkId },
-            data: { clerkId: userId, name }
+            data: { clerkId: userId, name, image }
           })
         : await prisma.user.create({
-            data: { id: uuidv4(), clerkId: userId, email, name }
+            data: { id: uuidv4(), clerkId: userId, email, name, image }
           });
 
       return NextResponse.json(user, { status: 200 });

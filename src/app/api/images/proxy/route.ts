@@ -7,6 +7,7 @@ import { isStorageObjectKey } from '@/lib/image-url';
 import { readImageResponse } from '@/lib/image-response';
 
 const ALLOWED_EXTERNAL_IMAGE_HOSTS = new Set([
+  'img.clerk.com',
   'fast.wistia.net',
   'embedwistia-a.akamaihd.net'
 ]);

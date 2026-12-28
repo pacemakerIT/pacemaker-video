@@ -110,7 +110,19 @@ vi.mock('../../common/expandable-cards', () => ({
 }));
 
 vi.mock('../../common/detail-reviews-section', () => ({
-  default: () => <div data-testid="reviews-section" />
+  default: ({
+    reviews
+  }: {
+    reviews: Array<{ id: number; profileImage: string | null }>;
+  }) => (
+    <div data-testid="reviews-section">
+      {reviews.map((review) => (
+        <span key={review.id} data-testid="review-image">
+          {String(review.profileImage)}
+        </span>
+      ))}
+    </div>
+  )
 }));
 
 vi.mock('../../common/detail-related-content-section', () => ({
@@ -134,6 +146,15 @@ describe('EbookDetailContainer', () => {
     mocks.push.mockReset();
     mocks.useUser.mockReset();
     mocks.useUser.mockReturnValue({ isSignedIn: true });
+  });
+
+  it('passes no photo for reviews so they show the default icon', () => {
+    render(<EbookDetailContainer id="ebook-1" />);
+
+    const images = screen.getAllByTestId('review-image');
+    expect(images.map((image) => image.textContent)).toEqual(
+      Array(5).fill('null')
+    );
   });
 
   it('shows the login-required flow for signed-out users', () => {

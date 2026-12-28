@@ -75,7 +75,7 @@ export async function getUsers(
       id: user.id,
       name: user.name || 'Unknown',
       email: user.email,
-      image: user.image || '/img/default-profile.png',
+      image: user.image,
       createdAt,
       role,
       selected: false,

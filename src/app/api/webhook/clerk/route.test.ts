@@ -27,13 +27,13 @@ const body = `{
   }
 }`;
 
-function signedRequest(sentBody: string) {
+function signedRequest(sentBody: string, signedBody = body) {
   const id = 'msg_123';
   const timestamp = new Date();
   requestHeaders.current = new Headers({
     'svix-id': id,
     'svix-timestamp': String(Math.floor(timestamp.getTime() / 1000)),
-    'svix-signature': new Webhook(secret).sign(id, timestamp, body)
+    'svix-signature': new Webhook(secret).sign(id, timestamp, signedBody)
   });
   return new Request('http://localhost/api/webhook/clerk', {
     method: 'POST',
@@ -54,7 +54,37 @@ describe('POST /api/webhook/clerk', () => {
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { clerkId: 'user_123' },
-        update: { email: 'member@example.com', name: 'Test Member' }
+        update: {
+          email: 'member@example.com',
+          image: null,
+          name: 'Test Member'
+        }
+      })
+    );
+  });
+
+  it.each([
+    ['user.created', true, 'https://img.clerk.com/photo'],
+    ['user.updated', true, 'https://img.clerk.com/photo'],
+    ['user.updated', false, null]
+  ])('stores the photo on %s (uploaded: %s)', async (type, hasImage, image) => {
+    const event = JSON.parse(body);
+    const photoBody = JSON.stringify({
+      type,
+      data: {
+        ...event.data,
+        has_image: hasImage,
+        image_url: 'https://img.clerk.com/photo'
+      }
+    });
+
+    const response = await POST(signedRequest(photoBody, photoBody));
+
+    expect(response.status).toBe(200);
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ image }),
+        update: expect.objectContaining({ image })
       })
     );
   });
