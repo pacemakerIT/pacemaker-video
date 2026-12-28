@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { ItemType } from '@prisma/client';
 import { requireCurrentUserId } from '@/lib/current-user';
 import { apiErrorResponse, isItemType } from '@/lib/api-request';
+import { workshopRegistrationError } from '@/lib/workshop-registration';
 
 export async function GET() {
   try {
@@ -111,16 +112,13 @@ export async function POST(req: NextRequest) {
     }
 
     const cart = await prisma.$transaction(async (tx) => {
-      const newCart = await tx.cart.create({
-        data: { userId, itemId, itemType }
-      });
       let item = null;
 
       try {
-        switch (newCart.itemType) {
+        switch (itemType) {
           case ItemType.VIDEO:
             item = await prisma.video.findUnique({
-              where: { videoId: newCart.itemId },
+              where: { videoId: itemId },
               select: {
                 id: true,
                 title: true,
@@ -133,7 +131,7 @@ export async function POST(req: NextRequest) {
             break;
           case ItemType.EBOOK:
             item = await prisma.ebook.findFirst({
-              where: { id: newCart.itemId, isPublic: true },
+              where: { id: itemId, isPublic: true },
               select: {
                 id: true,
                 title: true,
@@ -144,23 +142,35 @@ export async function POST(req: NextRequest) {
               }
             });
             break;
-          case ItemType.WORKSHOP:
-            item = await prisma.workshop.findUnique({
-              where: { id: newCart.itemId },
+          case ItemType.WORKSHOP: {
+            const workshop = await tx.workshop.findUnique({
+              where: { id: itemId },
               select: {
                 id: true,
                 title: true,
                 thumbnail: true,
                 price: true,
                 description: true,
-                startDate: true
+                startDate: true,
+                status: true
               }
             });
+            if (!workshop) return { error: 'This workshop is unavailable.' };
+
+            const { status, ...details } = workshop;
+            const error = workshopRegistrationError({
+              status,
+              startDate: details.startDate
+            });
+            if (error) return { error };
+
+            item = details;
             break;
+          }
           case ItemType.COURSE:
             {
               const course = await prisma.course.findFirst({
-                where: { id: newCart.itemId, isPublic: true },
+                where: { id: itemId, isPublic: true },
                 select: {
                   id: true,
                   title: true,
@@ -179,8 +189,15 @@ export async function POST(req: NextRequest) {
       } catch (err) {
         throw new Error('Failed to get item details', { cause: err });
       }
+      const newCart = await tx.cart.create({
+        data: { userId, itemId, itemType }
+      });
       return { ...newCart, ...item };
     });
+
+    if ('error' in cart) {
+      return NextResponse.json({ error: cart.error }, { status: 409 });
+    }
 
     return NextResponse.json(cart);
   } catch (err) {

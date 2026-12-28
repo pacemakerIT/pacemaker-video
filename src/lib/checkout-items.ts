@@ -1,5 +1,6 @@
 import { ItemType, OrderStatus, Prisma } from '@prisma/client';
 import { amountToCents } from './money';
+import { workshopRegistrationError } from './workshop-registration';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -189,11 +190,17 @@ async function resolveCartItem(
           price: true,
           category: true,
           thumbnail: true,
-          startDate: true
+          startDate: true,
+          status: true
         }
       });
 
       if (!workshop) return null;
+
+      const registrationError = workshopRegistrationError(workshop);
+      if (registrationError) {
+        throw new CheckoutError(`${workshop.title}: ${registrationError}`, 409);
+      }
 
       return {
         cartId: cart.id,

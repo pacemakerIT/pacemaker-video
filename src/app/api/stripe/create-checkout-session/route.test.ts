@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ItemType, OrderStatus } from '@prisma/client';
+import { ItemType, OrderStatus, WorkshopStatus } from '@prisma/client';
 import type { Mock } from 'vitest';
 
 vi.mock('@clerk/nextjs/server', () => ({
@@ -125,6 +125,44 @@ describe('POST /api/stripe/create-checkout-session', () => {
       url: 'https://checkout.stripe.test/session'
     });
   });
+
+  it.each([
+    [WorkshopStatus.CLOSED, 60_000, 'closed for registration'],
+    [WorkshopStatus.COMPLETED, 60_000, 'closed for registration'],
+    [WorkshopStatus.HIDDEN, 60_000, 'closed for registration'],
+    [WorkshopStatus.OPEN, -60_000, 'already started'],
+    [WorkshopStatus.OPEN, 60_000, null]
+  ])(
+    'validates workshop checkout for %s with start offset %i',
+    async (status, startOffset, error) => {
+      tx.cart.findMany.mockResolvedValue([
+        { id: 'cart-1', itemId: courseId, itemType: ItemType.WORKSHOP }
+      ]);
+      tx.workshop.findUnique.mockResolvedValue({
+        id: courseId,
+        title: 'Resume Workshop',
+        price: 49.99,
+        status,
+        startDate: new Date(Date.now() + startOffset)
+      });
+
+      const response = await POST(
+        createRequest({
+          selectedItems: [{ itemId: courseId, itemType: ItemType.WORKSHOP }]
+        })
+      );
+
+      if (error) {
+        expect(response.status).toBe(409);
+        expect((await response.json()).error).toContain(error);
+        expect(tx.order.create).not.toHaveBeenCalled();
+        expect(stripeSessionCreateMock).not.toHaveBeenCalled();
+      } else {
+        expect(response.status).toBe(201);
+        expect(stripeSessionCreateMock).toHaveBeenCalledOnce();
+      }
+    }
+  );
 
   it('returns 401 when the user is not authenticated', async () => {
     (auth as unknown as Mock).mockResolvedValue({ userId: null });
