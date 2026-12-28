@@ -1,6 +1,6 @@
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
-import { SignJWT } from 'jose';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { decodeJwt, SignJWT } from 'jose';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   MCP_MAIN_VISUAL_READ_SCOPE,
   signMcpApiAccessToken,
@@ -100,6 +100,35 @@ describe('MCP API access token', () => {
       clientId: 'test-clerk-oauth-client',
       scopes: [MCP_MAIN_VISUAL_READ_SCOPE]
     });
+  });
+
+  it('keeps the token valid when the clock crosses a second while signing', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.999Z'));
+    const original = SignJWT.prototype.setIssuedAt;
+    const issuedAt = vi
+      .spyOn(SignJWT.prototype, 'setIssuedAt')
+      .mockImplementation(function (this: SignJWT, value) {
+        const result = original.call(this, value);
+        vi.setSystemTime(new Date('2026-01-01T00:00:01.000Z'));
+        return result;
+      });
+
+    try {
+      const token = await signMcpApiAccessToken({
+        subject: 'user_test_admin',
+        clientId: 'test-clerk-oauth-client',
+        scopes: [MCP_MAIN_VISUAL_READ_SCOPE]
+      });
+      const payload = decodeJwt(token);
+      expect(payload.exp! - payload.iat!).toBe(300);
+      await expect(
+        verifyMcpApiAccessToken(token, MCP_MAIN_VISUAL_READ_SCOPE)
+      ).resolves.toMatchObject({ subject: 'user_test_admin' });
+    } finally {
+      issuedAt.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('rejects a token for a different audience', async () => {
