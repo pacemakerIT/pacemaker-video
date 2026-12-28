@@ -94,7 +94,7 @@ it('resumes from the saved page when the PDF loads', async () => {
   );
 
   await screen.findByText('PDF page 2');
-  expect(onPageChange).toHaveBeenLastCalledWith(2, 2);
+  await waitFor(() => expect(onPageChange).toHaveBeenLastCalledWith(2, 2));
 });
 
 it('waits for authentication before requesting the PDF', () => {
