@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { OrderStatus } from '@prisma/client';
+import { ItemType, OrderStatus, Prisma } from '@prisma/client';
 import type Stripe from 'stripe';
 import {
   assertNoCompletedPurchases,
@@ -23,8 +23,52 @@ import {
   parseOptionalPromotionCode,
   validateStripePromotionCode
 } from '@/lib/stripe-promotion-codes';
+import { WORKSHOP_CAPACITY } from '@/lib/workshop-capacity';
+import {
+  releaseExpiredWorkshopCheckouts,
+  WORKSHOP_CHECKOUT_MINUTES
+} from '@/lib/workshop-checkout-reservations';
 
 export const runtime = 'nodejs';
+
+async function assertWorkshopCapacity(
+  tx: Prisma.TransactionClient,
+  items: CheckoutCartItem[]
+) {
+  const workshops = items
+    .filter((item) => item.itemType === ItemType.WORKSHOP)
+    .sort((first, second) => first.itemId.localeCompare(second.itemId));
+
+  for (const workshop of workshops) {
+    // Serialize checkout requests for the same workshop. Count after taking
+    // the lock so a concurrent checkout's committed reservation is visible.
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Workshop"
+      WHERE "id" = ${workshop.itemId}::uuid AND "status" = 'Open'
+      FOR UPDATE
+    `;
+    if (!locked.length) {
+      throw new CheckoutError(
+        `${workshop.title} is closed for registration.`,
+        409
+      );
+    }
+
+    const [counts] = await tx.$queryRaw<{ occupied: number }[]>`
+      SELECT (
+        (SELECT COUNT(*) FROM "UserWorkshop" WHERE "workshopId" = ${workshop.itemId}::uuid)
+        +
+        (SELECT COALESCE(SUM(item."quantity"), 0)
+         FROM "OrderItem" item JOIN "Order" orders ON orders."id" = item."orderId"
+         WHERE item."itemType" = 'WORKSHOP' AND item."itemId" = ${workshop.itemId}
+           AND orders."status" = 'PENDING' AND orders."stripeCheckoutSessionId" IS NOT NULL)
+      )::int AS occupied
+    `;
+    if (counts.occupied + workshop.quantity > WORKSHOP_CAPACITY) {
+      throw new CheckoutError(`${workshop.title} is sold out.`, 409);
+    }
+  }
+}
 
 function buildCheckoutLineItems(
   items: CheckoutCartItem[]
@@ -158,7 +202,7 @@ export async function POST(req: Request) {
         })
       : null;
 
-    const order = await prisma.$transaction(async (tx) =>
+    const createOrder = (tx: Prisma.TransactionClient) =>
       tx.order.create({
         data: {
           userId: currentUser.id,
@@ -177,54 +221,87 @@ export async function POST(req: Request) {
             }))
           }
         }
-      })
-    );
+      });
 
-    pendingOrderId = order.id;
+    const workshopIds = preparedCheckout.checkoutItems
+      .filter((item) => item.itemType === ItemType.WORKSHOP)
+      .map((item) => item.itemId);
+    const hasWorkshop = workshopIds.length > 0;
+    const createSession = (orderId: string) =>
+      stripe.checkout.sessions.create({
+        mode: 'payment',
+        ...(hasWorkshop
+          ? {
+              expires_at:
+                Math.floor(Date.now() / 1000) + WORKSHOP_CHECKOUT_MINUTES * 60
+            }
+          : {}),
+        line_items: buildCheckoutLineItems(preparedCheckout.checkoutItems),
+        success_url: buildCheckoutSuccessUrl(
+          appBaseUrl,
+          '/mypage/payment-success'
+        ),
+        cancel_url: toAbsoluteUrl(
+          appBaseUrl,
+          `/payment/cancel?order_id=${orderId}`
+        ),
+        client_reference_id: orderId,
+        customer_email: currentUser.email,
+        ...(validatedPromotionCode
+          ? { discounts: [{ promotion_code: validatedPromotionCode.id }] }
+          : { allow_promotion_codes: true }),
+        metadata: {
+          orderId: getMetadataValue(orderId),
+          userId: getMetadataValue(currentUser.id),
+          clerkUserId: getMetadataValue(clerkUserId),
+          promotionCode: getMetadataValue(validatedPromotionCode?.code),
+          itemSummary: getMetadataValue(
+            buildItemSummary(preparedCheckout.checkoutItems)
+          )
+        }
+      });
 
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      line_items: buildCheckoutLineItems(preparedCheckout.checkoutItems),
-      success_url: buildCheckoutSuccessUrl(
-        appBaseUrl,
-        '/mypage/payment-success'
-      ),
-      cancel_url: toAbsoluteUrl(
-        appBaseUrl,
-        `/payment/cancel?order_id=${order.id}`
-      ),
-      client_reference_id: order.id,
-      customer_email: currentUser.email,
-      ...(validatedPromotionCode
-        ? { discounts: [{ promotion_code: validatedPromotionCode.id }] }
-        : { allow_promotion_codes: true }),
-      metadata: {
-        orderId: getMetadataValue(order.id),
-        userId: getMetadataValue(currentUser.id),
-        clerkUserId: getMetadataValue(clerkUserId),
-        promotionCode: getMetadataValue(validatedPromotionCode?.code),
-        itemSummary: getMetadataValue(
-          buildItemSummary(preparedCheckout.checkoutItems)
-        )
+    async function attachSession(
+      db: Pick<Prisma.TransactionClient, 'order'>,
+      orderId: string
+    ) {
+      const session = await createSession(orderId);
+      if (!session.url) {
+        throw new Error('Stripe did not return a checkout URL');
       }
-    });
 
-    if (!session.url) {
-      throw new Error('Stripe did not return a checkout URL');
+      await db.order.update({
+        where: { id: orderId },
+        data: { stripeCheckoutSessionId: session.id }
+      });
+      return { checkoutUrl: session.url, orderId, sessionId: session.id };
     }
 
-    await prisma.order.update({
-      where: { id: order.id },
-      data: {
-        stripeCheckoutSessionId: session.id
-      }
-    });
+    let checkout;
+    if (hasWorkshop) {
+      await releaseExpiredWorkshopCheckouts(stripe, workshopIds);
+      checkout = await prisma.$transaction(
+        async (tx) => {
+          await assertWorkshopCapacity(tx, preparedCheckout.checkoutItems);
+          const order = await createOrder(tx);
+          // Hold the workshop lock until the local order and Stripe session
+          // commit together. The buyer only gets the Stripe URL after commit.
+          return attachSession(tx, order.id);
+        },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+          timeout: 20_000
+        }
+      );
+    } else {
+      const order = await prisma.$transaction(createOrder);
+      pendingOrderId = order.id;
+      checkout = await attachSession(prisma, order.id);
+    }
 
     return NextResponse.json(
       {
-        checkoutUrl: session.url,
-        orderId: order.id,
-        sessionId: session.id,
+        ...checkout,
         totals: preparedCheckout.totals
       },
       { status: 201 }

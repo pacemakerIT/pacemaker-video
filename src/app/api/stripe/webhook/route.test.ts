@@ -4,6 +4,7 @@ import type Stripe from 'stripe';
 const constructEventMock = vi.fn();
 const fulfillCheckoutSessionMock = vi.fn();
 const refundOrderForChargeMock = vi.fn();
+const releaseWorkshopCheckoutMock = vi.fn();
 const stripeClientMock = {
   webhooks: {
     constructEvent: constructEventMock
@@ -20,6 +21,10 @@ vi.mock('@/lib/stripe-fulfillment', () => ({
 
 vi.mock('@/lib/stripe-refunds', () => ({
   refundOrderForCharge: refundOrderForChargeMock
+}));
+
+vi.mock('@/lib/workshop-checkout-reservations', () => ({
+  releaseWorkshopCheckout: releaseWorkshopCheckoutMock
 }));
 
 const { POST } = await import('./route');
@@ -100,6 +105,24 @@ describe('POST /api/stripe/webhook', () => {
     expect(fulfillCheckoutSessionMock).toHaveBeenCalledWith(stripeClientMock, {
       id: 'cs_test_123'
     });
+  });
+
+  it.each([
+    'checkout.session.expired',
+    'checkout.session.async_payment_failed'
+  ])('releases the workshop reservation on %s', async (type) => {
+    constructEventMock.mockReturnValue({
+      type,
+      data: { object: { id: 'cs_test_123' } }
+    });
+
+    const response = await POST(
+      request({ 'stripe-signature': 'valid-signature' })
+    );
+
+    expect(response.status).toBe(200);
+    expect(releaseWorkshopCheckoutMock).toHaveBeenCalledWith('cs_test_123');
+    expect(fulfillCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
   it('rejects invalid Stripe signatures', async () => {
