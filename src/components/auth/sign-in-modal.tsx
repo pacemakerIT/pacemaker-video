@@ -1,7 +1,7 @@
 'use client';
 
 import { Dialog } from '@headlessui/react';
-import CustomAuthWrapper from '@/components/auth/custom-auth-wrapper';
+import ClerkAuthForm from '@/components/auth/clerk-auth-form';
 
 interface SignInModalProps {
   isOpen: boolean;
@@ -24,7 +24,7 @@ export default function SignInModal({ isOpen, onClose }: SignInModalProps) {
       {/* 모달 중앙 정렬 */}
       <div className="fixed inset-0 flex items-center justify-center p-4">
         <Dialog.Panel className="w-full max-w-[480px] flex items-center justify-center">
-          <CustomAuthWrapper
+          <ClerkAuthForm
             isPage={false}
             closeModal={onClose}
             initialMode="signin"

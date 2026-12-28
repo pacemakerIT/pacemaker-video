@@ -19,7 +19,7 @@ vi.mock('@/app/context/cart-context', () => ({
   useCartContext: () => ({ cart: [] })
 }));
 vi.mock('@/components/user/user-drop-down', () => ({ default: () => null }));
-vi.mock('@/components/auth/custom-auth-wrapper', () => ({
+vi.mock('@/components/auth/clerk-auth-form', () => ({
   default: ({
     initialMode,
     closeModal
