@@ -197,7 +197,7 @@ describe('PacemakerApi main visual changes', () => {
     });
   });
 
-  it('asks for a new sign-in when the write scope is missing', async () => {
+  it('asks for a new sign-in when a required scope is missing', async () => {
     const http = routeFetch(() => ({
       status: 403,
       body: { error: 'no scope', code: 'insufficient_scope' }
@@ -205,7 +205,7 @@ describe('PacemakerApi main visual changes', () => {
 
     await assert.rejects(
       apiWith(http).proposeMainVisualChange(VISUAL_ID, { title: 'New' }),
-      /Run sign_out, then sign in again and allow editing/
+      /does not have permission for this action.*sign in again and allow all requested permissions/
     );
   });
 

@@ -34,8 +34,28 @@ Background and decisions: `docs/admin-local-db-mcp-poc-decisions.md`.
 
 `link` accepts only paths on the site, such as `/courses`; percent-encode
 spaces, quotes and non-ASCII characters. Editing needs the
-`mcp:main-visual:write` scope; a sign-in made before it was added must sign out
-and sign in again.
+`mcp:main-visual:write` scope.
+
+## Permission scopes
+
+The MCP asks for these scopes when an admin signs in. Each one must exist in the
+Clerk instance and be assigned to the MCP OAuth app (development and
+production).
+
+| Scope                   | Allows                                       |
+| ----------------------- | -------------------------------------------- |
+| `mcp:main-visual:read`  | List and read main visuals (always required) |
+| `mcp:main-visual:write` | Propose and apply main visual changes        |
+| `mcp:instructor:read`   | Read instructors (tools come in PACE-457)    |
+| `mcp:workshop:read`     | Read workshops (tools come in PACE-458)      |
+
+A sign-in made before a scope was added does not get that scope: Clerk keeps the
+scopes of the original sign-in, a token refresh does not add new ones, and
+asking for more scopes while refreshing is silently ignored (checked on the
+development instance, 2026-12-11). The admin must run `sign_out` and sign in
+again. Until then the server answers 403 `insufficient_scope`, and the MCP tells
+the admin to sign out and sign in again. Mention this in the release notes of
+any version that adds a scope.
 
 ## How sign-in works
 
