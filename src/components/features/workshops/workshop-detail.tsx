@@ -20,6 +20,7 @@ import { useCartContext } from '@/app/context/cart-context';
 import { useUserContext } from '@/app/context/user-context';
 import { resolveImageSrc } from '@/lib/utils';
 import { formatPrice } from '@/lib/money';
+import { workshopRegistrationError } from '@/lib/workshop-registration';
 import { WORKSHOP_CAPACITY } from '@/lib/workshop-capacity';
 
 type Instructor = {
@@ -182,7 +183,8 @@ export default function WorkshopDetail({
   );
   const spotsLeft = Math.max(WORKSHOP_CAPACITY - workshop.registrationCount, 0);
   const soldOut = spotsLeft === 0;
-  const registrationOpen = isOpen(workshop.status) && !soldOut;
+  const registrationOpen =
+    !soldOut && workshopRegistrationError(workshop) === null;
   const registrationLabel = soldOut
     ? 'Sold out'
     : !registrationOpen
@@ -212,8 +214,13 @@ export default function WorkshopDetail({
   };
 
   const register = () => {
-    if (!registrationOpen) {
-      toast.error('Registration is not available.');
+    if (soldOut) {
+      toast.error('This workshop is sold out.');
+      return;
+    }
+    const error = workshopRegistrationError(workshop);
+    if (error) {
+      toast.error(error);
       return;
     }
     if (!user?.id) {

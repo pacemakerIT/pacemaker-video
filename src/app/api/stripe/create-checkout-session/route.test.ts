@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ItemType, OrderStatus } from '@prisma/client';
+import { ItemType, OrderStatus, WorkshopStatus } from '@prisma/client';
 import type { Mock } from 'vitest';
 
 vi.mock('@clerk/nextjs/server', () => ({
@@ -131,6 +131,51 @@ describe('POST /api/stripe/create-checkout-session', () => {
   });
 
   it.each([
+    [WorkshopStatus.CLOSED, 60_000, 'closed for registration'],
+    [WorkshopStatus.COMPLETED, 60_000, 'closed for registration'],
+    [WorkshopStatus.HIDDEN, 60_000, 'closed for registration'],
+    [WorkshopStatus.OPEN, -60_000, 'already started'],
+    [WorkshopStatus.OPEN, 60_000, null]
+  ])(
+    'validates workshop checkout for %s with start offset %i',
+    async (status, startOffset, error) => {
+      tx.cart.findMany.mockResolvedValue([
+        { id: 'cart-1', itemId: courseId, itemType: ItemType.WORKSHOP }
+      ]);
+      tx.workshop.findUnique.mockResolvedValue({
+        id: courseId,
+        title: 'Resume Workshop',
+        price: 49.99,
+        status,
+        startDate: new Date(Date.now() + startOffset)
+      });
+
+      if (!error) {
+        tx.$queryRaw
+          .mockResolvedValueOnce([{ id: courseId }])
+          .mockResolvedValueOnce([{ occupied: 0 }]);
+        tx.order.update.mockResolvedValue({});
+      }
+
+      const response = await POST(
+        createRequest({
+          selectedItems: [{ itemId: courseId, itemType: ItemType.WORKSHOP }]
+        })
+      );
+
+      if (error) {
+        expect(response.status).toBe(409);
+        expect((await response.json()).error).toContain(error);
+        expect(tx.order.create).not.toHaveBeenCalled();
+        expect(stripeSessionCreateMock).not.toHaveBeenCalled();
+      } else {
+        expect(response.status).toBe(201);
+        expect(stripeSessionCreateMock).toHaveBeenCalledOnce();
+      }
+    }
+  );
+
+  it.each([
     { occupied: 14, expectedStatus: 201 },
     { occupied: 15, expectedStatus: 409 }
   ])(
@@ -142,7 +187,9 @@ describe('POST /api/stripe/create-checkout-session', () => {
       tx.workshop.findUnique.mockResolvedValue({
         id: courseId,
         title: 'Interview Workshop',
-        price: 49.99
+        price: 49.99,
+        status: WorkshopStatus.OPEN,
+        startDate: new Date(Date.now() + 60_000)
       });
       tx.$queryRaw
         .mockResolvedValueOnce([{ id: courseId }])
