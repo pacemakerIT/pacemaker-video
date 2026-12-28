@@ -4,6 +4,7 @@ import EbookDetailContainer, {
 import prisma from '@/lib/prisma';
 import { auth } from '@clerk/nextjs/server';
 import { getEbookAccessForClerkUserId } from '@/lib/entitlements';
+import { getEbookPreviewFileLocation } from '@/lib/ebook-file-location';
 import { notFound } from 'next/navigation';
 import { RelatedContentItem } from '@/types/video-detail';
 import type { Metadata } from 'next';
@@ -28,7 +29,8 @@ const getPublicEbook = (ebookId: string) =>
       category: true,
       visualTitle1: true,
       visualTitle2: true,
-      subDescription: true
+      subDescription: true,
+      previewBucketUrl: true
     }
   });
 
@@ -59,6 +61,9 @@ export default async function EbookDetailPage({ params }: EbookPageProps) {
     clerkUserId,
     { id: ebook.id, price: ebook.price, isPublic: true }
   );
+
+  // Only whether a sample exists goes to the client, never its URL.
+  const hasSample = getEbookPreviewFileLocation(ebook) !== null;
 
   const relatedSelect = {
     id: true,
@@ -119,6 +124,7 @@ export default async function EbookDetailPage({ params }: EbookPageProps) {
         tableOfContents={(ebook.tableOfContents as unknown as TOCItem[]) || []}
         relatedItems={relatedItems}
         canAccessEbook={canAccessEbook}
+        hasSample={hasSample}
       />
     </div>
   );

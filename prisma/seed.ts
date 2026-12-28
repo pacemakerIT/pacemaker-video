@@ -171,13 +171,18 @@ async function seedCourses(tx: Tx, storage: SeedStorage) {
 
 async function seedEbooks(tx: Tx, storage: SeedStorage) {
   await tx.ebook.createMany({
-    data: EBOOKS.map(({ thumbnail, file, recommendedLinks, ...ebook }) => ({
-      ...ebook,
-      isPublic: true,
-      thumbnail: imageUrl(storage, thumbnail),
-      bucketUrl: seedFileUrl(storage, 'ebook', file.key) ?? '',
-      ...(recommendedLinks === null ? {} : { recommendedLinks })
-    }))
+    data: EBOOKS.map(
+      ({ thumbnail, file, preview, recommendedLinks, ...ebook }) => ({
+        ...ebook,
+        isPublic: true,
+        thumbnail: imageUrl(storage, thumbnail),
+        bucketUrl: seedFileUrl(storage, 'ebook', file.key) ?? '',
+        previewBucketUrl: preview
+          ? seedFileUrl(storage, 'ebook', preview.key)
+          : null,
+        ...(recommendedLinks === null ? {} : { recommendedLinks })
+      })
+    )
   });
 }
 

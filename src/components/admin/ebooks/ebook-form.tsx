@@ -58,6 +58,7 @@ export type EbookData = {
   time?: string;
   thumbnailUrl: string;
   fileUrl: string;
+  previewFileUrl: string;
   visualTitle: string;
   visualTitle2: string;
   recommended: TargetAudienceType[];
@@ -90,6 +91,7 @@ export function normalizeEbookData(data?: Partial<EbookData>): EbookData {
     time: data?.time ?? '',
     thumbnailUrl: data?.thumbnailUrl ?? '',
     fileUrl: data?.fileUrl ?? '',
+    previewFileUrl: data?.previewFileUrl ?? '',
     visualTitle: data?.visualTitle ?? '',
     visualTitle2: data?.visualTitle2 ?? '',
     recommended: data?.recommended ?? [],
@@ -249,6 +251,8 @@ export default function EbookForm({ initialData, submitLabel }: Props) {
           updateEbookData('fileUrl', v);
           setErrors((prev) => ({ ...prev, file: undefined }));
         }}
+        previewFileUrl={ebookData.previewFileUrl}
+        setPreviewFileUrl={(v) => updateEbookData('previewFileUrl', v)}
         errors={errors}
       />
 

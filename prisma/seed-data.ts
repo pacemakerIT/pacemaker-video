@@ -92,6 +92,8 @@ export type SeedEbook = {
   targetAudienceTypes: TargetAudienceType[];
   thumbnail: SeedFile;
   file: SeedFile;
+  /** Sample PDF shown by Read a sample (Ebook.previewBucketUrl). */
+  preview?: SeedFile;
 };
 
 export type SeedWorkshop = {
@@ -671,6 +673,10 @@ export const COURSES: SeedCourse[] = [
   }
 ];
 
+// One test sample for every seeded e-book: a 6-page PDF labelled
+// "Preview Test", so the sample reader never shows real e-book pages.
+const PREVIEW_TEST_FILE: SeedFile = { key: 'ebook-preview-test.pdf' };
+
 export const EBOOKS: SeedEbook[] = [
   {
     id: 'c4bdd781-ba41-4c88-ab9e-da3006a2984c',
@@ -716,7 +722,8 @@ export const EBOOKS: SeedEbook[] = [
     },
     file: {
       key: 'ebook-1'
-    }
+    },
+    preview: PREVIEW_TEST_FILE
   },
   {
     id: 'ab9fe848-afb9-483e-a7df-0bcdd6c61592',
@@ -761,7 +768,8 @@ export const EBOOKS: SeedEbook[] = [
     },
     file: {
       key: 'ebook-2'
-    }
+    },
+    preview: PREVIEW_TEST_FILE
   },
   {
     id: '8fad9e9a-4e22-4583-b9b4-1a713413b521',
@@ -806,7 +814,8 @@ export const EBOOKS: SeedEbook[] = [
     },
     file: {
       key: 'ebooks/70ae8c6c-8159-464d-a02e-0dfe959a7af2.pdf'
-    }
+    },
+    preview: PREVIEW_TEST_FILE
   },
   {
     id: 'fc07f204-e90b-44ac-9b2f-17e1351bad4f',
@@ -851,7 +860,8 @@ export const EBOOKS: SeedEbook[] = [
     },
     file: {
       key: 'b16eceb6-8fc2-485d-ae1c-aa58cef31e0a.pdf'
-    }
+    },
+    preview: PREVIEW_TEST_FILE
   },
   {
     id: '6c6d513d-3bbf-4e19-8d63-c598c88fbbd7',
@@ -897,7 +907,8 @@ export const EBOOKS: SeedEbook[] = [
     },
     file: {
       key: 'Celpip_template.pdf'
-    }
+    },
+    preview: PREVIEW_TEST_FILE
   },
   {
     id: 'd7b723c5-e1f6-4656-9a32-f91605262ace',
@@ -943,7 +954,8 @@ export const EBOOKS: SeedEbook[] = [
     },
     file: {
       key: 'TEST_2025052603 - 254926 16:49:24'
-    }
+    },
+    preview: PREVIEW_TEST_FILE
   }
 ];
 

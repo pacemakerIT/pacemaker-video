@@ -1,7 +1,14 @@
 'use client';
 
 import '@/lib/polyfills';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState
+} from 'react';
 import { useUser } from '@clerk/nextjs';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
@@ -19,23 +26,84 @@ const SWIPE_DISTANCE = 60;
 const SWIPE_DRIFT = 80;
 const PAGE_GUTTER = 48;
 
+export type PdfViewerMode = 'full' | 'preview';
+
 interface PdfViewerProps {
   ebookId: string;
+  /**
+   * full: the purchased e-book, for signed-in buyers.
+   * preview: the admin-uploaded sample, open to everyone.
+   */
+  mode?: PdfViewerMode;
+  /** Shown in place of the page once a preview reader goes past the last page. */
+  renderEndOfSample?: (restart: () => void) => ReactNode;
   /** The last page the reader reached. */
   initialPage?: number;
   /** Reports the page the reader is on, so the page can show progress. */
   onPageChange?: (page: number, totalPages: number) => void;
 }
 
+const SAMPLE_LOAD_ERROR = "We couldn't load the sample. Please try again.";
+
+function isPrintOrSaveShortcut(event: KeyboardEvent) {
+  const key = event.key.toLowerCase();
+  return (event.ctrlKey || event.metaKey) && (key === 'p' || key === 's');
+}
+
+function Watermark({ text }: { text: string }) {
+  const patternId = useId().replace(/:/g, '');
+  return (
+    <svg
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-10 h-full w-full select-none"
+    >
+      <defs>
+        <pattern
+          id={patternId}
+          width="360"
+          height="180"
+          patternUnits="userSpaceOnUse"
+        >
+          <text
+            x="180"
+            y="90"
+            textAnchor="middle"
+            transform="rotate(-25 180 90)"
+            fill="#00263B"
+            fillOpacity="0.16"
+            fontSize="16"
+            fontFamily="Arial, sans-serif"
+            textLength={text.length > 34 ? 300 : undefined}
+            lengthAdjust="spacingAndGlyphs"
+          >
+            {text}
+          </text>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${patternId})`} />
+    </svg>
+  );
+}
+
 export default function PdfViewer({
   ebookId,
+  mode = 'full',
+  renderEndOfSample,
   initialPage = 1,
   onPageChange
 }: PdfViewerProps) {
+  const isPreview = mode === 'preview';
   const { isLoaded, isSignedIn, user } = useUser();
   const email = user?.primaryEmailAddress?.emailAddress;
-  const documentKey =
-    isSignedIn && email ? `${user.id}:${ebookId}:${email}` : null;
+  // The full e-book needs a signed-in reader with an email for the watermark.
+  // The sample is open to everyone and falls back to a PREVIEW watermark.
+  const documentKey = isPreview
+    ? `preview:${ebookId}:${email ?? 'guest'}`
+    : isSignedIn && email
+      ? `${user.id}:${ebookId}:${email}`
+      : null;
+  const watermarkText = email ?? (isPreview ? 'PREVIEW' : null);
+  const [showEndOfSample, setShowEndOfSample] = useState(false);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
 
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -84,6 +152,8 @@ export default function PdfViewer({
     setPdfUrl(null);
     setLoadedKey(null);
     setNumPages(0);
+    setPageNumber(1);
+    setShowEndOfSample(false);
     if (!documentKey) {
       setError(
         isSignedIn
@@ -98,14 +168,19 @@ export default function PdfViewer({
       try {
         setLoading(true);
         setError(null);
-        const response = await fetch(`/api/ebooks/${ebookId}`, {
+        const endpoint = isPreview
+          ? `/api/ebooks/${ebookId}/preview`
+          : `/api/ebooks/${ebookId}`;
+        const response = await fetch(endpoint, {
           signal: controller.signal,
           cache: 'no-store'
         });
         if (!response.ok) {
           const data = await response.json().catch(() => null);
           throw new Error(
-            data?.error || 'PDF를 불러올 권한을 확인하지 못했습니다.'
+            isPreview
+              ? SAMPLE_LOAD_ERROR
+              : data?.error || 'PDF를 불러올 권한을 확인하지 못했습니다.'
           );
         }
         const contentType = response.headers.get('content-type') || '';
@@ -120,7 +195,11 @@ export default function PdfViewer({
       } catch (err) {
         if (controller.signal.aborted) return;
         setError(
-          err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.'
+          isPreview
+            ? SAMPLE_LOAD_ERROR
+            : err instanceof Error
+              ? err.message
+              : '알 수 없는 오류가 발생했습니다.'
         );
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -131,7 +210,7 @@ export default function PdfViewer({
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [ebookId, documentKey, isLoaded, isSignedIn, retryCount]);
+  }, [ebookId, documentKey, isLoaded, isSignedIn, isPreview, retryCount]);
 
   useEffect(() => {
     setPageNumber(initialPage);
@@ -150,10 +229,21 @@ export default function PdfViewer({
   const goToPage = useCallback(
     (next: number) => {
       if (!numPages) return;
+      // A sample ends with a card that leads to the cart.
+      if (isPreview && renderEndOfSample && next > numPages) {
+        setShowEndOfSample(true);
+        return;
+      }
+      setShowEndOfSample(false);
       setPageNumber(Math.min(Math.max(next, 1), numPages));
     },
-    [numPages]
+    [numPages, isPreview, renderEndOfSample]
   );
+
+  const restartSample = useCallback(() => {
+    setShowEndOfSample(false);
+    setPageNumber(1);
+  }, []);
 
   // A new page always starts at the top, however far the reader scrolled.
   useEffect(() => {
@@ -162,7 +252,16 @@ export default function PdfViewer({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // Neither the e-book nor its sample can be printed or saved from here.
+      if (isPrintOrSaveShortcut(event)) {
+        event.preventDefault();
+        return;
+      }
       if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+        if (showEndOfSample) {
+          setShowEndOfSample(false);
+          return;
+        }
         goToPage(pageNumber - 1);
       } else if (event.key === 'ArrowRight' || event.key === 'PageDown') {
         goToPage(pageNumber + 1);
@@ -171,7 +270,7 @@ export default function PdfViewer({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goToPage, pageNumber]);
+  }, [goToPage, pageNumber, showEndOfSample]);
 
   const handleTouchStart = (event: React.TouchEvent) => {
     if (zoom > FIT_WIDTH_ZOOM || event.touches.length > 1) {
@@ -206,7 +305,7 @@ export default function PdfViewer({
     !loading &&
     !error &&
     Boolean(pdfUrl) &&
-    Boolean(email) &&
+    Boolean(watermarkText) &&
     loadedKey === documentKey;
 
   // The scroll container stays mounted through every state so its width is
@@ -226,7 +325,8 @@ export default function PdfViewer({
       <div className="flex min-h-full items-center justify-center px-4">
         <div className="flex flex-col items-center gap-4 text-center">
           <p className="font-body text-base text-body">
-            {error ?? 'PDF를 표시할 수 없습니다.'}
+            {error ??
+              (isPreview ? SAMPLE_LOAD_ERROR : 'PDF를 표시할 수 없습니다.')}
           </p>
           <button
             type="button"
@@ -237,8 +337,17 @@ export default function PdfViewer({
           </button>
         </div>
       </div>
+    ) : showEndOfSample && renderEndOfSample ? (
+      <div className="flex min-h-full items-center justify-center px-4">
+        {renderEndOfSample(restartSample)}
+      </div>
     ) : (
       <Document
+        // react-pdf 11 suspends by default. The nearest boundary is the
+        // next/dynamic loader above this viewer, which would hide it, rerun its
+        // fetch effect and load the PDF again forever. Keep the loading and
+        // error props in charge instead.
+        suspense={false}
         file={pdfUrl}
         onLoadSuccess={({ numPages: total }) => setNumPages(total)}
         onLoadError={() => setError('PDF 파일을 여는 중 문제가 발생했습니다.')}
@@ -272,6 +381,7 @@ export default function PdfViewer({
                 />
               }
             />
+            {watermarkText && <Watermark text={watermarkText} />}
           </div>
         ) : null}
       </Document>
@@ -280,7 +390,8 @@ export default function PdfViewer({
   return (
     <div
       ref={wrapperRef}
-      className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-gray-soft"
+      onContextMenu={(event) => event.preventDefault()}
+      className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-gray-soft print:hidden"
     >
       <div
         ref={scrollRef}
@@ -295,7 +406,7 @@ export default function PdfViewer({
         {content}
       </div>
 
-      {isReady && (
+      {isReady && !showEndOfSample && (
         <div className="flex items-center justify-between gap-3 border-t border-navy/10 bg-white px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
           {/* Zoom controls */}
           <div className="flex items-center gap-1.5 rounded-xl bg-gray-soft/80 p-1">
@@ -348,7 +459,10 @@ export default function PdfViewer({
             <button
               type="button"
               onClick={() => goToPage(pageNumber + 1)}
-              disabled={!numPages || pageNumber >= numPages}
+              disabled={
+                !numPages ||
+                (pageNumber >= numPages && !(isPreview && renderEndOfSample))
+              }
               aria-label="Next page"
               className="flex h-10 w-10 items-center justify-center rounded-xl border border-navy/10 bg-white text-navy transition-all hover:border-teal/30 hover:bg-teal/5 hover:text-teal active:scale-95 disabled:pointer-events-none disabled:opacity-30"
             >

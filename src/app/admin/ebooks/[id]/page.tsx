@@ -35,6 +35,7 @@ export default function EbookEditPage() {
             time: ebook.time || '',
             thumbnailUrl: ebook.thumbnail || '',
             fileUrl: ebook.bucketUrl || '',
+            previewFileUrl: ebook.previewBucketUrl || '',
             visualTitle: ebook.visualTitle1 || '',
             visualTitle2: ebook.visualTitle2 || '',
             recommended: (ebook.targetAudienceTypes ||

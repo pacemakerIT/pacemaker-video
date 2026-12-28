@@ -6,6 +6,26 @@ import prisma from '@/lib/prisma';
 import { getEbookFileLocation } from '@/lib/ebook-file-location';
 import { getEbookAccessForClerkUserId } from '@/lib/entitlements';
 
+export function nodeReadableToWebReadable(
+  nodeStream: Readable
+): ReadableStream<Uint8Array> {
+  const reader = nodeStream[Symbol.asyncIterator]();
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { value, done } = await reader.next();
+      if (done) {
+        controller.close();
+      } else {
+        controller.enqueue(new Uint8Array(value));
+      }
+    },
+    cancel() {
+      nodeStream.destroy();
+    }
+  });
+}
+
 export function createGetHandler(s3Client: S3Client, idField = 'ebookId') {
   return async function GET(
     req: Request,

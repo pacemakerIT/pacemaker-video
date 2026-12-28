@@ -37,7 +37,9 @@ export async function POST(req: Request) {
 
     // Ebook documents are uploaded through this route too; the size limit
     // is for images only.
-    const isEbookDocument = table === 'Ebook' && column === 'bucketUrl';
+    const isEbookDocument =
+      table === 'Ebook' &&
+      (column === 'bucketUrl' || column === 'previewBucketUrl');
     if (!isEbookDocument && isImageUploadTooLarge(file)) {
       return NextResponse.json(
         { error: IMAGE_UPLOAD_TOO_LARGE_MESSAGE },
