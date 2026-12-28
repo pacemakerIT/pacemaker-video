@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, type JSX } from 'react';
 import { toast } from 'sonner';
 import {
   Dialog,
