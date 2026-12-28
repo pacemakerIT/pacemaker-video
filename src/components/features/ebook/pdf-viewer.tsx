@@ -164,7 +164,7 @@ export default function PdfViewer({
       return;
     }
 
-    const fetchSignedUrl = async () => {
+    const fetchPdf = async () => {
       try {
         setLoading(true);
         setError(null);
@@ -184,28 +184,13 @@ export default function PdfViewer({
           );
         }
         const contentType = response.headers.get('content-type') || '';
-        let url: string;
-        if (contentType.includes('application/json')) {
-          const data = await response.json().catch(() => null);
-          if (typeof data?.url !== 'string' || !data.url) {
-            throw new Error(
-              data?.error || 'PDF를 불러올 권한을 확인하지 못했습니다.'
-            );
-          }
-          url = data.url;
-        } else if (
-          contentType.includes('application/pdf') ||
-          contentType.includes('application/octet-stream')
-        ) {
-          const blob = await response.blob();
-          if (controller.signal.aborted) return;
-          objectUrl = URL.createObjectURL(blob);
-          url = objectUrl;
-        } else {
+        if (!contentType.includes('application/pdf')) {
           throw new Error('PDF 응답 형식을 확인할 수 없습니다.');
         }
+        const blob = await response.blob();
         if (controller.signal.aborted) return;
-        setPdfUrl(url);
+        objectUrl = URL.createObjectURL(blob);
+        setPdfUrl(objectUrl);
         setLoadedKey(documentKey);
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -220,7 +205,7 @@ export default function PdfViewer({
         if (!controller.signal.aborted) setLoading(false);
       }
     };
-    void fetchSignedUrl();
+    void fetchPdf();
     return () => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -229,7 +214,7 @@ export default function PdfViewer({
 
   useEffect(() => {
     setPageNumber(initialPage);
-  }, [ebookId, initialPage]);
+  }, [documentKey, ebookId, initialPage]);
 
   useEffect(() => {
     if (numPages > 0) {

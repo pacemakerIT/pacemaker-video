@@ -299,6 +299,10 @@ export async function fulfillCheckoutSession(
       };
     }
 
+    if (status === OrderStatus.CANCELLED) {
+      return { orderId: order.id, status: 'ignored' };
+    }
+
     if (status === OrderStatus.COMPLETED) {
       const missingStripeData =
         (!order.stripeReceiptUrl && stripeReferences.receiptUrl) ||
